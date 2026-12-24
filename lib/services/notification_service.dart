@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -7,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../core/constants.dart';
+import '../core/platform/platform_check.dart';
 import '../data/models/reminder.dart';
 
 class NotificationService {
@@ -24,14 +23,14 @@ class NotificationService {
 
   static const AndroidNotificationChannel _overdueChannel =
       AndroidNotificationChannel(
-    'zoom_vencidos',
-    'Lançamentos vencidos',
-    description: 'Avisos diários de lançamentos vencidos e não efetivados',
-    importance: Importance.max,
-  );
+        'zoom_vencidos',
+        'Lançamentos vencidos',
+        description: 'Avisos diários de lançamentos vencidos e não efetivados',
+        importance: Importance.max,
+      );
 
   Future<void> init() async {
-    if (_ready) return;
+    if (kIsWeb || _ready) return;
     try {
       tzdata.initializeTimeZones();
       String name = 'America/Sao_Paulo';
@@ -48,11 +47,12 @@ class NotificationService {
 
     const AndroidInitializationSettings androidInit =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    const DarwinInitializationSettings darwinInit = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
+    const DarwinInitializationSettings darwinInit =
+        DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        );
     const InitializationSettings settings = InitializationSettings(
       android: androidInit,
       iOS: darwinInit,
@@ -62,8 +62,10 @@ class NotificationService {
     try {
       await _plugin.initialize(settings);
       final AndroidFlutterLocalNotificationsPlugin? android =
-          _plugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
       await android?.createNotificationChannel(_channel);
       _ready = true;
     } catch (_) {
@@ -72,22 +74,29 @@ class NotificationService {
   }
 
   Future<bool> requestPermissions() async {
+    if (kIsWeb) return false;
     await init();
     try {
       final AndroidFlutterLocalNotificationsPlugin? android =
-          _plugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
       final bool? granted = await android?.requestNotificationsPermission();
       _exactAllowed = await android?.requestExactAlarmsPermission() ?? true;
 
       final IOSFlutterLocalNotificationsPlugin? ios =
-          _plugin.resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>();
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin
+              >();
       await ios?.requestPermissions(alert: true, badge: true, sound: true);
 
       final MacOSFlutterLocalNotificationsPlugin? mac =
-          _plugin.resolvePlatformSpecificImplementation<
-              MacOSFlutterLocalNotificationsPlugin>();
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                MacOSFlutterLocalNotificationsPlugin
+              >();
       await mac?.requestPermissions(alert: true, badge: true, sound: true);
 
       return granted ?? true;
@@ -97,9 +106,12 @@ class NotificationService {
   }
 
   Future<void> scheduleReminder(Reminder reminder) async {
+    if (kIsWeb) return;
     await init();
     if (!reminder.enabled) {
-      await cancel(NotificationIds.alarmBase + reminder.id.hashCode.abs() % 900);
+      await cancel(
+        NotificationIds.alarmBase + reminder.id.hashCode.abs() % 900,
+      );
       return;
     }
     final int id = NotificationIds.alarmBase + reminder.id.hashCode.abs() % 900;
@@ -142,9 +154,10 @@ class NotificationService {
         reminder.message,
         when,
         details,
-        androidScheduleMode: _exactAllowed
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode:
+            _exactAllowed
+                ? AndroidScheduleMode.exactAllowWhileIdle
+                : AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: components,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
@@ -174,6 +187,7 @@ class NotificationService {
   }
 
   Future<void> scheduleBackupReminder(int hour, int minute) async {
+    if (kIsWeb) return;
     await init();
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
     tz.TZDateTime when = tz.TZDateTime(
@@ -224,16 +238,25 @@ class NotificationService {
     required int hour,
     required int minute,
   }) async {
+    if (kIsWeb) return;
     await init();
     try {
       final AndroidFlutterLocalNotificationsPlugin? android =
-          _plugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+          _plugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
       await android?.createNotificationChannel(_overdueChannel);
 
       final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-      tz.TZDateTime when =
-          tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+      tz.TZDateTime when = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        hour,
+        minute,
+      );
       if (when.isBefore(now)) {
         when = when.add(const Duration(days: 1));
       }
@@ -288,6 +311,7 @@ class NotificationService {
   }
 
   Future<void> showNow(String title, String body) async {
+    if (kIsWeb) return;
     await init();
     try {
       await _plugin.show(
@@ -308,8 +332,7 @@ class NotificationService {
     } catch (_) {}
   }
 
-  bool get supported =>
-      kIsWeb == false && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+  bool get supported => isNotificationPlatform;
 
   tz.TZDateTime _nextInstanceOf(Reminder reminder) {
     final DateTime d = reminder.dateTime;

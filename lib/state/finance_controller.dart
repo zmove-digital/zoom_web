@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../core/storage/storage_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/id_generator.dart';
 import '../data/models/account.dart';
@@ -9,7 +10,6 @@ import '../data/models/category.dart';
 import '../data/models/goal.dart';
 import '../data/models/transaction.dart';
 import '../data/repositories/seed_data.dart';
-import '../data/storage/local_database.dart';
 
 class FinanceController extends ChangeNotifier {
   FinanceController(this._db) {
@@ -34,7 +34,7 @@ class FinanceController extends ChangeNotifier {
     _migrateGoalContributions();
   }
 
-  final LocalDatabase _db;
+  final StorageService _db;
   late List<Transaction> transactions;
   late List<Category> categories;
   late List<Budget> budgets;
@@ -119,16 +119,15 @@ class FinanceController extends ChangeNotifier {
         return categoryName != null && categoryName.toLowerCase().contains(q);
       });
     }
-    final List<Transaction> list = result.toList()..sort(
-      (Transaction a, Transaction b) {
-        final int byDate = a.date.compareTo(b.date);
-        final int effectiveDate = ascending ? byDate : -byDate;
-        if (effectiveDate != 0) return effectiveDate;
-        // Mesma data: ordem estável por criação, seguindo a mesma direção.
-        final int byCreated = a.createdAt.compareTo(b.createdAt);
-        return ascending ? byCreated : -byCreated;
-      },
-    );
+    final List<Transaction> list =
+        result.toList()..sort((Transaction a, Transaction b) {
+          final int byDate = a.date.compareTo(b.date);
+          final int effectiveDate = ascending ? byDate : -byDate;
+          if (effectiveDate != 0) return effectiveDate;
+          // Mesma data: ordem estável por criação, seguindo a mesma direção.
+          final int byCreated = a.createdAt.compareTo(b.createdAt);
+          return ascending ? byCreated : -byCreated;
+        });
     return list;
   }
 

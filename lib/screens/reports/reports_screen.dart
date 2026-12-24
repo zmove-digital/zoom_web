@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../core/files/export_file.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
@@ -442,8 +440,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     if (byCategory) {
       for (final Category category in finance.transactionCategories) {
-        final Iterable<Transaction> fromCategory =
-            month.where((Transaction t) => t.categoryId == category.id);
+        final Iterable<Transaction> fromCategory = month.where(
+          (Transaction t) => t.categoryId == category.id,
+        );
         final double catIncome = finance.sumFor(
           fromCategory,
           TransactionType.income,
@@ -460,8 +459,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       }
     } else {
       for (final account in finance.accounts) {
-        final Iterable<Transaction> fromAccount =
-            month.where((Transaction t) => t.accountId == account.id);
+        final Iterable<Transaction> fromAccount = month.where(
+          (Transaction t) => t.accountId == account.id,
+        );
         final double accIncome = finance.sumFor(
           fromAccount,
           TransactionType.income,
@@ -477,9 +477,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
       }
     }
-    rows.sort(
-      (a, b) => (b.income + b.expense).compareTo(a.income + a.expense),
-    );
+    rows.sort((a, b) => (b.income + b.expense).compareTo(a.income + a.expense));
 
     return SectionCard(
       child: Column(
@@ -498,15 +496,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ChoiceChip(
                 label: const Text('Balanço por categoria'),
                 selected: byCategory,
-                onSelected: (_) => setState(
-                  () => _balanceMode = _BalanceMode.category,
-                ),
+                onSelected:
+                    (_) => setState(() => _balanceMode = _BalanceMode.category),
               ),
               ChoiceChip(
                 label: const Text('Balanço por conta'),
                 selected: !byCategory,
-                onSelected: (_) =>
-                    setState(() => _balanceMode = _BalanceMode.account),
+                onSelected:
+                    (_) => setState(() => _balanceMode = _BalanceMode.account),
               ),
             ],
           ),
@@ -1019,7 +1016,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     String sym,
   ) async {
     try {
-      final File file = await PdfReportService().buildCategoryReport(
+      final List<int> bytes = await PdfReportService().buildCategoryReport(
         finance: finance,
         categoryIds: _categorySelection.categoryIds(
           finance.transactionCategories,
@@ -1029,9 +1026,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         periodLabel: _catPeriodLabel(),
         symbol: sym,
       );
-      await Share.shareXFiles(<XFile>[
-        XFile(file.path, mimeType: 'application/pdf'),
-      ], subject: 'Relatório ZOOM - ${_catPeriodLabel()}');
+      await exportFile(
+        bytes,
+        'relatorio_zoom_categorias.pdf',
+        'application/pdf',
+        subject: 'Relatório ZOOM - ${_catPeriodLabel()}',
+      );
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1169,14 +1169,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     });
 
     try {
-      final Directory dir = await getTemporaryDirectory();
-      final File file = File(
-        '${dir.path}${Platform.pathSeparator}relatorio_zoom.csv',
+      await exportFile(
+        utf8.encode(csv.toString()),
+        'relatorio_zoom.csv',
+        'text/csv',
+        subject: 'Relatório ZOOM - ${_periodLabel()}',
       );
-      await file.writeAsString(csv.toString(), encoding: utf8);
-      await Share.shareXFiles(<XFile>[
-        XFile(file.path, mimeType: 'text/csv'),
-      ], subject: 'Relatório ZOOM - ${_periodLabel()}');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

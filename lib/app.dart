@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,9 @@ import 'screens/paywall/paywall_screen.dart';
 import 'screens/shell/app_shell.dart';
 import 'screens/lock/lock_screen.dart';
 import 'screens/splash/splash_screen.dart';
+import 'web/web_auth_screen.dart';
+import 'web/web_entitlement_controller.dart';
+import 'web/web_paywall_screen.dart';
 
 class ZoomApp extends StatelessWidget {
   const ZoomApp({super.key});
@@ -39,6 +43,24 @@ class _Root extends StatelessWidget {
   Widget build(BuildContext context) {
     final SettingsController settings = context.watch<SettingsController>();
     final EntitlementService entitlement = context.watch<EntitlementService>();
+
+    if (kIsWeb) {
+      final WebEntitlementController web =
+          context.watch<WebEntitlementController>();
+      switch (web.state) {
+        case WebAccessState.loading:
+          return const _WebLoading();
+        case WebAccessState.signedOut:
+          return const WebAuthScreen();
+        case WebAccessState.expired:
+        case WebAccessState.error:
+          return const WebPaywallScreen();
+        case WebAccessState.trial:
+        case WebAccessState.active:
+          break;
+      }
+    }
+
     if (!settings.settings.onboardingDone) {
       return const OnboardingScreen();
     }
@@ -50,4 +72,29 @@ class _Root extends StatelessWidget {
     }
     return const AppShell();
   }
+}
+
+class _WebLoading extends StatelessWidget {
+  const _WebLoading();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Color(0xFF080911),
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.savings_rounded, size: 64, color: Colors.deepPurpleAccent),
+          SizedBox(height: 20),
+          SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+          SizedBox(height: 16),
+          Text('Carregando ZOOM...', style: TextStyle(color: Colors.white70)),
+        ],
+      ),
+    ),
+  );
 }

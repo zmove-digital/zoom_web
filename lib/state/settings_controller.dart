@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../core/storage/storage_service.dart';
 import '../data/models/app_settings.dart';
-import '../data/storage/local_database.dart';
 
 class SettingsController extends ChangeNotifier {
   SettingsController(this._db) {
     final Map<String, dynamic> stored = _db.mapOf(DbKeys.settings);
-    settings =
-        stored.isEmpty ? AppSettings() : AppSettings.fromJson(stored);
+    settings = stored.isEmpty ? AppSettings() : AppSettings.fromJson(stored);
   }
 
-  final LocalDatabase _db;
+  final StorageService _db;
   late AppSettings settings;
 
   String get currencySymbol =>
@@ -111,32 +110,32 @@ class SettingsController extends ChangeNotifier {
       update((AppSettings s) => s.copyWith(backupEmail: email.trim()));
 
   void setBackupReminder({bool? enabled, int? hour, int? minute}) => update(
-        (AppSettings s) => s.copyWith(
-          backupReminderEnabled: enabled,
-          backupReminderHour: hour,
-          backupReminderMinute: minute,
-        ),
-      );
+    (AppSettings s) => s.copyWith(
+      backupReminderEnabled: enabled,
+      backupReminderHour: hour,
+      backupReminderMinute: minute,
+    ),
+  );
 
   void setOverdueReminder({bool? enabled, int? hour, int? minute}) => update(
-        (AppSettings s) => s.copyWith(
-          overdueReminderEnabled: enabled,
-          overdueReminderHour: hour,
-          overdueReminderMinute: minute,
-        ),
-      );
+    (AppSettings s) => s.copyWith(
+      overdueReminderEnabled: enabled,
+      overdueReminderHour: hour,
+      overdueReminderMinute: minute,
+    ),
+  );
 
   void markBackupDone() =>
       update((AppSettings s) => s.copyWith(lastBackupAt: DateTime.now()));
 
   void setPin({required bool enabled, String? pin}) => update(
-        (AppSettings s) => s.copyWith(
-          pinEnabled: enabled,
-          pin: pin,
-          pinAttempts: 0,
-          pinLockedUntil: null,
-        ),
-      );
+    (AppSettings s) => s.copyWith(
+      pinEnabled: enabled,
+      pin: pin,
+      pinAttempts: 0,
+      pinLockedUntil: null,
+    ),
+  );
 
   bool get pinLocked {
     final DateTime? until = settings.pinLockedUntil;
@@ -153,18 +152,20 @@ class SettingsController extends ChangeNotifier {
   void registerFailedPinAttempt() {
     final int next = settings.pinAttempts + 1;
     if (next >= SecurityRules.maxPinAttempts) {
-      update((AppSettings s) => s.copyWith(
-            pinAttempts: 0,
-            pinLockedUntil: DateTime.now().add(SecurityRules.pinLockout),
-          ));
+      update(
+        (AppSettings s) => s.copyWith(
+          pinAttempts: 0,
+          pinLockedUntil: DateTime.now().add(SecurityRules.pinLockout),
+        ),
+      );
     } else {
       update((AppSettings s) => s.copyWith(pinAttempts: next));
     }
   }
 
   void clearPinAttempts() => update(
-        (AppSettings s) => s.copyWith(pinAttempts: 0, pinLockedUntil: null),
-      );
+    (AppSettings s) => s.copyWith(pinAttempts: 0, pinLockedUntil: null),
+  );
 
   void setCurrency(String code) =>
       update((AppSettings s) => s.copyWith(currencyCode: code));

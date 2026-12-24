@@ -1,11 +1,9 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/settings_controller.dart';
+import '../core/files/media_image.dart';
 import '../core/theme/app_theme.dart';
+import '../state/settings_controller.dart';
 
 class GradientBackground extends StatelessWidget {
   const GradientBackground({required this.child, super.key});
@@ -17,12 +15,12 @@ class GradientBackground extends StatelessWidget {
     final SettingsController settings = context.watch<SettingsController>();
     final ThemeData theme = Theme.of(context);
     final String? imagePath = settings.settings.backgroundImagePath;
-    final bool hasImage =
-        !kIsWeb && imagePath != null && imagePath.isNotEmpty;
+    final bool hasImage = imagePath != null && imagePath.isNotEmpty;
 
-    final Color base = theme.brightness == Brightness.dark
-        ? const Color(0xFF101018)
-        : theme.colorScheme.surface;
+    final Color base =
+        theme.brightness == Brightness.dark
+            ? const Color(0xFF101018)
+            : theme.colorScheme.surface;
     final Color top = theme.colorScheme.primary;
 
     return Stack(
@@ -32,8 +30,8 @@ class GradientBackground extends StatelessWidget {
         if (hasImage)
           Opacity(
             opacity: settings.settings.backgroundOpacity.clamp(0.0, 1.0),
-            child: Image.file(
-              File(imagePath),
+            child: Image(
+              image: mediaImageProvider(imagePath),
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
@@ -43,10 +41,7 @@ class GradientBackground extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: <Color>[
-                withOpacity(top, 0.14),
-                const Color(0x00000000),
-              ],
+              colors: <Color>[withOpacity(top, 0.14), const Color(0x00000000)],
             ),
           ),
         ),

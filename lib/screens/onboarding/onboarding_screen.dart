@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -159,8 +160,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 24),
           Text(
             'Como podemos te chamar?',
-            style: theme.textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 20),
           TextField(
@@ -179,14 +181,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.attach_money),
             ),
-            items: kCurrencyOptions
-                .map(
-                  (String c) => DropdownMenuItem<String>(
-                    value: c,
-                    child: Text('$c (${kCurrencySymbols[c]})'),
-                  ),
-                )
-                .toList(),
+            items:
+                kCurrencyOptions
+                    .map(
+                      (String c) => DropdownMenuItem<String>(
+                        value: c,
+                        child: Text('$c (${kCurrencySymbols[c]})'),
+                      ),
+                    )
+                    .toList(),
             onChanged: (String? v) => setState(() => _currency = v ?? 'BRL'),
           ),
         ],
@@ -203,42 +206,51 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 24),
           Text(
             'Backup dos seus dados',
-            style: theme.textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
-            'Seus dados ficam só no seu aparelho. Para não perdê-los, você pode gerar um arquivo de backup e enviar para o seu e-mail quando quiser.',
+            kIsWeb
+                ? 'Seus dados ficam só neste navegador. Para não perdê-los, baixe um arquivo de backup e guarde em local seguro.'
+                : 'Seus dados ficam só no seu aparelho. Para não perdê-los, você pode gerar um arquivo de backup e enviar para o seu e-mail quando quiser.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 20),
-          TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-              labelText: 'E-mail para backup (opcional)',
-              prefixIcon: Icon(Icons.mail_outline),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.notifications_active_outlined,
-                      color: theme.colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Vamos pedir permissão para enviar lembretes e alarmes. Você pode mudar isso depois nas configurações.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
+          if (!kIsWeb) ...<Widget>[
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'E-mail para backup (opcional)',
+                prefixIcon: Icon(Icons.mail_outline),
               ),
             ),
-          ),
+            const SizedBox(height: 20),
+          ],
+          const SizedBox(height: 20),
+          if (!kIsWeb)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.notifications_active_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Vamos pedir permissão para enviar lembretes e alarmes. Você pode mudar isso depois nas configurações.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

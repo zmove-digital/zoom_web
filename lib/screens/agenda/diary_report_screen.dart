@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../../core/files/export_file.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/agenda_entry.dart';
 import '../../state/agenda_controller.dart';
@@ -74,10 +72,10 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
   List<AgendaEntry> _rated(List<AgendaEntry> entries) {
     final (DateTime from, DateTime to) = _range();
     return entries
-        .where((AgendaEntry e) =>
-            e.rating > 0 &&
-            !e.date.isBefore(from) &&
-            !e.date.isAfter(to))
+        .where(
+          (AgendaEntry e) =>
+              e.rating > 0 && !e.date.isBefore(from) && !e.date.isAfter(to),
+        )
         .toList()
       ..sort((AgendaEntry a, AgendaEntry b) => b.date.compareTo(a.date));
   }
@@ -89,9 +87,11 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
     final List<AgendaEntry> rated = _rated(agenda.entries);
 
     final int count = rated.length;
-    final double average = count == 0
-        ? 0
-        : rated.fold<int>(0, (int s, AgendaEntry e) => s + e.rating) / count;
+    final double average =
+        count == 0
+            ? 0
+            : rated.fold<int>(0, (int s, AgendaEntry e) => s + e.rating) /
+                count;
 
     final Map<int, int> distribution = <int, int>{5: 0, 4: 0, 3: 0, 2: 0, 1: 0};
     for (final AgendaEntry e in rated) {
@@ -114,29 +114,33 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: _RatingPeriod.values.map((_RatingPeriod p) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(_periodChip(p)),
-                    selected: _period == p,
-                    onSelected: (_) => setState(() => _period = p),
-                  ),
-                );
-              }).toList(),
+              children:
+                  _RatingPeriod.values.map((_RatingPeriod p) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(_periodChip(p)),
+                        selected: _period == p,
+                        onSelected: (_) => setState(() => _period = p),
+                      ),
+                    );
+                  }).toList(),
             ),
           ),
           const SizedBox(height: 16),
           SectionCard(
             child: Column(
               children: <Widget>[
-                Text('Nota média do período',
-                    style: theme.textTheme.bodyMedium),
+                Text(
+                  'Nota média do período',
+                  style: theme.textTheme.bodyMedium,
+                ),
                 const SizedBox(height: 10),
                 Text(
                   count == 0 ? '—' : average.toStringAsFixed(1),
-                  style: theme.textTheme.displaySmall
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                  style: theme.textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 _StarRow(value: average, size: 30, color: _star),
@@ -171,9 +175,12 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          Text('Distribuição das notas',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            'Distribuição das notas',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 12),
           if (count == 0)
             SectionCard(
@@ -199,19 +206,27 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
                         children: <Widget>[
                           SizedBox(
                             width: 28,
-                            child: Text('$star',
-                                style: theme.textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                            child: Text(
+                              '$star',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                          const Icon(Icons.star_rounded, size: 16, color: _star),
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: _star,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
                               child: LinearProgressIndicator(
-                                value: count == 0
-                                    ? 0
-                                    : (distribution[star] ?? 0) / count,
+                                value:
+                                    count == 0
+                                        ? 0
+                                        : (distribution[star] ?? 0) / count,
                                 minHeight: 10,
                                 backgroundColor:
                                     theme.colorScheme.surfaceContainerHighest,
@@ -222,9 +237,11 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
                           const SizedBox(width: 10),
                           SizedBox(
                             width: 24,
-                            child: Text('${distribution[star]}',
-                                textAlign: TextAlign.end,
-                                style: theme.textTheme.bodySmall),
+                            child: Text(
+                              '${distribution[star]}',
+                              textAlign: TextAlign.end,
+                              style: theme.textTheme.bodySmall,
+                            ),
                           ),
                         ],
                       ),
@@ -234,26 +251,33 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
             ),
           if (rated.isNotEmpty) ...<Widget>[
             const SizedBox(height: 20),
-            Text('Últimos dias avaliados',
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Últimos dias avaliados',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 12),
             SectionCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
-                children: rated.take(10).map((AgendaEntry e) {
-                  return ListTile(
-                    dense: true,
-                    leading: _StarRow(
-                        value: e.rating.toDouble(), size: 16, color: _star),
-                    title: Text(
-                      e.title.trim().isEmpty ? 'Sem título' : e.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(DateHelpers.full.format(e.date)),
-                  );
-                }).toList(),
+                children:
+                    rated.take(10).map((AgendaEntry e) {
+                      return ListTile(
+                        dense: true,
+                        leading: _StarRow(
+                          value: e.rating.toDouble(),
+                          size: 16,
+                          color: _star,
+                        ),
+                        title: Text(
+                          e.title.trim().isEmpty ? 'Sem título' : e.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(DateHelpers.full.format(e.date)),
+                      );
+                    }).toList(),
               ),
             ),
           ],
@@ -276,15 +300,15 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
     csv.writeln();
     csv.writeln('Resumo ($_periodLabel());');
     csv.writeln('Dias avaliados;${rated.length}');
-    csv.writeln('Nota media;${average.toStringAsFixed(2).replaceAll('.', ',')}');
+    csv.writeln(
+      'Nota media;${average.toStringAsFixed(2).replaceAll('.', ',')}',
+    );
 
     try {
-      final Directory dir = await getTemporaryDirectory();
-      final File file = File(
-          '${dir.path}${Platform.pathSeparator}relatorio_diario_zoom.csv');
-      await file.writeAsString(csv.toString(), encoding: utf8);
-      await Share.shareXFiles(
-        <XFile>[XFile(file.path, mimeType: 'text/csv')],
+      await exportFile(
+        utf8.encode(csv.toString()),
+        'relatorio_diario_zoom.csv',
+        'text/csv',
         subject: 'Relatório do Diário ZOOM - ${_periodLabel()}',
       );
     } catch (_) {
@@ -298,7 +322,11 @@ class _DiaryReportScreenState extends State<DiaryReportScreen> {
 }
 
 class _StarRow extends StatelessWidget {
-  const _StarRow({required this.value, required this.size, required this.color});
+  const _StarRow({
+    required this.value,
+    required this.size,
+    required this.color,
+  });
 
   final double value;
   final double size;

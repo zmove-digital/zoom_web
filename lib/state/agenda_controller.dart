@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../core/storage/storage_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/id_generator.dart';
 import '../data/models/agenda_entry.dart';
-import '../data/storage/local_database.dart';
 
 class AgendaController extends ChangeNotifier {
   AgendaController(this._db) {
     entries = _db.listOf(DbKeys.agenda).map(AgendaEntry.fromJson).toList();
   }
 
-  final LocalDatabase _db;
+  final StorageService _db;
   late List<AgendaEntry> entries;
 
   List<AgendaEntry> sorted({bool desc = true}) {
-    final List<AgendaEntry> list = List<AgendaEntry>.from(entries)
-      ..sort((AgendaEntry a, AgendaEntry b) => desc
-          ? b.date.compareTo(a.date)
-          : a.date.compareTo(b.date));
+    final List<AgendaEntry> list = List<AgendaEntry>.from(entries)..sort(
+      (AgendaEntry a, AgendaEntry b) =>
+          desc ? b.date.compareTo(a.date) : a.date.compareTo(b.date),
+    );
     return list;
   }
 
@@ -26,10 +26,12 @@ class AgendaController extends ChangeNotifier {
     if (query.trim().isEmpty) return sorted();
     final String q = query.toLowerCase();
     return entries
-        .where((AgendaEntry e) =>
-            e.title.toLowerCase().contains(q) ||
-            e.content.toLowerCase().contains(q) ||
-            e.tags.any((String t) => t.toLowerCase().contains(q)))
+        .where(
+          (AgendaEntry e) =>
+              e.title.toLowerCase().contains(q) ||
+              e.content.toLowerCase().contains(q) ||
+              e.tags.any((String t) => t.toLowerCase().contains(q)),
+        )
         .toList()
       ..sort((AgendaEntry a, AgendaEntry b) => b.date.compareTo(a.date));
   }
@@ -38,7 +40,9 @@ class AgendaController extends ChangeNotifier {
     return entries
         .where((AgendaEntry e) => DateHelpers.isSameDay(e.date, day))
         .toList()
-      ..sort((AgendaEntry a, AgendaEntry b) => b.updatedAt.compareTo(a.updatedAt));
+      ..sort(
+        (AgendaEntry a, AgendaEntry b) => b.updatedAt.compareTo(a.updatedAt),
+      );
   }
 
   AgendaEntry? byId(String id) {
@@ -94,8 +98,10 @@ class AgendaController extends ChangeNotifier {
 
   AgendaEntry blankFor(DateTime day) => AgendaEntry(id: newId(), date: day);
 
-  void _persist() =>
-      _db.setList(DbKeys.agenda, entries.map((AgendaEntry e) => e.toJson()).toList());
+  void _persist() => _db.setList(
+    DbKeys.agenda,
+    entries.map((AgendaEntry e) => e.toJson()).toList(),
+  );
 
   void reload() {
     entries = _db.listOf(DbKeys.agenda).map(AgendaEntry.fromJson).toList();

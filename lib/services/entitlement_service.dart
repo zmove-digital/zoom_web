@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/constants.dart';
-import '../data/storage/local_database.dart';
+import '../core/storage/storage_service.dart';
 import '../state/settings_controller.dart';
 import 'purchase_gateway.dart';
 
@@ -20,8 +20,8 @@ class EntitlementService extends ChangeNotifier {
     PurchaseGateway? gateway,
     DateTime Function()? now,
     bool? enforce,
-  })  : _gateway = gateway ?? PlayBillingGateway(),
-        _now = now ?? DateTime.now {
+  }) : _gateway = gateway ?? PlayBillingGateway(),
+       _now = now ?? DateTime.now {
     enforceBilling = enforce ?? _gateway.supported;
     _load();
   }
@@ -29,7 +29,7 @@ class EntitlementService extends ChangeNotifier {
   static const String productId = 'zoom_lifetime';
   static const int trialDays = 7;
 
-  final LocalDatabase _db;
+  final StorageService _db;
   final SettingsController _settings;
   final PurchaseGateway _gateway;
   final DateTime Function() _now;
@@ -52,8 +52,7 @@ class EntitlementService extends ChangeNotifier {
   DateTime? get trialStartedAt => _trialStartedAt;
   DateTime? get trialEndsAt =>
       _trialStartedAt?.add(const Duration(days: trialDays));
-  String get productPrice =>
-      _products.isEmpty ? '' : _products.first.price;
+  String get productPrice => _products.isEmpty ? '' : _products.first.price;
   String get productTitle =>
       _products.isEmpty ? 'Versão vitalícia' : _products.first.title;
 
@@ -89,7 +88,8 @@ class EntitlementService extends ChangeNotifier {
   }
 
   void startTrial() {
-    if (_trialStartedAt != null) return;
+    // No web o trial de 7 dias é controlado no servidor (Supabase).
+    if (kIsWeb || _trialStartedAt != null) return;
     _trialStartedAt = _now();
     _save();
     notifyListeners();
@@ -105,8 +105,9 @@ class EntitlementService extends ChangeNotifier {
         _message = 'Google Play não está disponível no momento.';
         return;
       }
-      final List<ProductInfo> products =
-          await _gateway.loadProducts(<String>{productId});
+      final List<ProductInfo> products = await _gateway.loadProducts(<String>{
+        productId,
+      });
       if (products.isEmpty) {
         _message = 'Produto vitalício não encontrado na Play Store.';
         return;

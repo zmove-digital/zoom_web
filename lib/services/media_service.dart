@@ -1,9 +1,10 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
+
+import '../core/files/platform_file.dart';
 
 class MediaService {
   final ImagePicker _picker = ImagePicker();
@@ -16,38 +17,42 @@ class MediaService {
       imageQuality: 85,
     );
     if (picked == null) return null;
-    return _copyToAppDir(File(picked.path), 'bg');
+    if (kIsWeb) {
+      final Uint8List bytes = await picked.readAsBytes();
+      final String mime = picked.mimeType ?? 'image/jpeg';
+      return 'data:$mime;base64,${base64Encode(bytes)}';
+    }
+    return copyToAppDir(picked.path, 'bg');
   }
 
   Future<String?> pickSound() async {
     final FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: <String>['mp3', 'wav', 'ogg', 'm4a', 'aac'],
+      withData: kIsWeb,
     );
-    if (result == null || result.files.single.path == null) return null;
-    return _copyToAppDir(File(result.files.single.path!), 'snd');
-  }
-
-  Future<String?> _copyToAppDir(File source, String prefix) async {
-    if (kIsWeb) return source.path;
-    final Directory dir = await getApplicationSupportDirectory();
-    final Directory media = Directory('${dir.path}${Platform.pathSeparator}media');
-    if (!await media.exists()) {
-      await media.create(recursive: true);
+    if (result == null || result.files.isEmpty) return null;
+    final PlatformFile picked = result.files.single;
+    if (kIsWeb) {
+      final Uint8List? bytes = picked.bytes;
+      if (bytes == null) return null;
+      final String mime =
+          picked.extension == 'wav'
+              ? 'audio/wav'
+              : picked.extension == 'ogg'
+              ? 'audio/ogg'
+              : picked.extension == 'm4a'
+              ? 'audio/mp4'
+              : 'audio/mpeg';
+      return 'data:$mime;base64,${base64Encode(bytes)}';
     }
-    final String ext = source.path.split('.').last;
-    final String name =
-        '${prefix}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-    final File dest = File('${media.path}${Platform.pathSeparator}$name');
-    await source.copy(dest.path);
-    return dest.path;
+    final String? path = picked.path;
+    if (path == null) return null;
+    return copyToAppDir(path, 'snd');
   }
 
   Future<void> deleteFile(String? path) async {
     if (path == null || path.isEmpty || kIsWeb) return;
-    try {
-      final File file = File(path);
-      if (await file.exists()) await file.delete();
-    } catch (_) {}
+    await deleteAppFile(path);
   }
 }

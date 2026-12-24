@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../core/constants.dart';
+import 'web_entitlement_controller.dart';
+
+/// Tela de login/cadastro do ZOOM Web (Supabase Auth).
+/// Nenhum dado financeiro é enviado: serve apenas para autenticar e conferir
+/// o trial de 7 dias / assinatura mensal via PIX.
+class WebAuthScreen extends StatefulWidget {
+  const WebAuthScreen({super.key});
+
+  @override
+  State<WebAuthScreen> createState() => _WebAuthScreenState();
+}
+
+class _WebAuthScreenState extends State<WebAuthScreen> {
+  final TextEditingController _email = TextEditingController();
+  final TextEditingController _password = TextEditingController();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  bool _register = false;
+  bool _obscure = true;
+  bool _submitting = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _submitting = true;
+      _message = null;
+    });
+    final WebEntitlementController controller =
+        context.read<WebEntitlementController>();
+    final String? error =
+        _register
+            ? await controller.signUp(
+              email: _email.text,
+              password: _password.text,
+            )
+            : await controller.signIn(
+              email: _email.text,
+              password: _password.text,
+            );
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _message = error;
+    });
+  }
+
+  Future<void> _google() async {
+    setState(() => _message = null);
+    final String? error =
+        await context.read<WebEntitlementController>().signInWithGoogle();
+    if (!mounted) return;
+    if (error != null) setState(() => _message = error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF080911),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: Card(
+              color: const Color(0xFF141622),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(color: colors.primary.withValues(alpha: 0.2)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Image.asset(
+                        'assets/branding/logo.png',
+                        height: 72,
+                        errorBuilder:
+                            (_, __, ___) => Icon(
+                              Icons.savings_rounded,
+                              size: 64,
+                              color: colors.primary,
+                            ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        AppInfo.appName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '7 dias grátis para testar. Depois, R\$ 9,90/mês via PIX.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'E-mail',
+                          prefixIcon: Icon(Icons.mail_outline),
+                        ),
+                        validator: (String? value) {
+                          if (value == null || !value.contains('@')) {
+                            return 'Informe um e-mail válido';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _obscure,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: 'Senha',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscure
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed:
+                                () => setState(() => _obscure = !_obscure),
+                          ),
+                        ),
+                        validator: (String? value) {
+                          if (value == null || value.length < 6) {
+                            return 'A senha deve ter pelo menos 6 caracteres';
+                          }
+                          return null;
+                        },
+                        onFieldSubmitted: (_) => _submit(),
+                      ),
+                      if (_message != null) ...<Widget>[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _message!,
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: _submitting ? null : _submit,
+                        child:
+                            _submitting
+                                ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                : Text(_register ? 'Criar conta' : 'Entrar'),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _submitting ? null : _google,
+                        icon: const Icon(Icons.g_mobiledata, size: 22),
+                        label: const Text('Continuar com Google'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => setState(() => _register = !_register),
+                        child: Text(
+                          _register
+                              ? 'Já tem conta? Entrar'
+                              : 'Ainda não tem conta? Criar conta',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Seus dados financeiros ficam somente neste dispositivo.\n'
+                        'O login serve apenas para validar sua assinatura.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white54,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart'
     hide colorFromHex, colorToHex;
@@ -18,6 +19,7 @@ import '../../state/reminder_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
 import '../reminders/reminders_screen.dart';
+import '../../web/web_entitlement_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -29,13 +31,19 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
         children: const <Widget>[
+          if (kIsWeb) ...<Widget>[
+            _WebAccountSection(),
+            SizedBox(height: 16),
+          ],
           _ProfileSection(),
           SizedBox(height: 16),
           _AppearanceSection(),
           SizedBox(height: 16),
           _SoundSection(),
-          SizedBox(height: 16),
-          _NotificationSection(),
+          if (!kIsWeb) ...<Widget>[
+            SizedBox(height: 16),
+            _NotificationSection(),
+          ],
           SizedBox(height: 16),
           _BackupSection(),
           SizedBox(height: 16),
@@ -64,11 +72,71 @@ class _SectionTitle extends StatelessWidget {
             Icon(icon, size: 18, color: theme.colorScheme.primary),
             const SizedBox(width: 8),
           ],
-          Text(title,
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _WebAccountSection extends StatelessWidget {
+  const _WebAccountSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final WebEntitlementController web =
+        context.watch<WebEntitlementController>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const _SectionTitle(
+          'Conta e assinatura',
+          icon: Icons.account_circle_outlined,
+        ),
+        Card(
+          child: Column(
+            children: <Widget>[
+              ListTile(
+                leading: const Icon(Icons.mail_outline),
+                title: const Text('Conta'),
+                subtitle: Text(
+                  web.inPreview
+                      ? 'Modo prévia (sem login)'
+                      : (web.user?.email ?? 'Não conectada'),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.workspace_premium_outlined),
+                title: const Text('Acesso'),
+                subtitle: Text(
+                  web.inPreview
+                      ? 'Prévia do layout'
+                      : switch (web.state) {
+                          WebAccessState.trial =>
+                            'Teste grátis — ${web.entitlement?.daysRemaining ?? 7} dias restantes',
+                          WebAccessState.active => 'Assinatura mensal ativa',
+                          _ => 'Verificando...',
+                        },
+                ),
+              ),
+              if (!web.inPreview) ...<Widget>[
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: const Text('Sair da conta'),
+                  onTap: () => web.signOut(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -89,14 +157,20 @@ class _ProfileSection extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.badge_outlined),
                 title: const Text('Seu nome'),
-                subtitle: Text(settings.settings.userName.isEmpty
-                    ? 'Não definido'
-                    : settings.settings.userName),
+                subtitle: Text(
+                  settings.settings.userName.isEmpty
+                      ? 'Não definido'
+                      : settings.settings.userName,
+                ),
                 onTap: () async {
                   final TextEditingController c = TextEditingController(
-                      text: settings.settings.userName);
+                    text: settings.settings.userName,
+                  );
                   final String? value = await _textDialog(
-                      context, 'Seu nome', c);
+                    context,
+                    'Seu nome',
+                    c,
+                  );
                   if (value != null) settings.setUserName(value);
                 },
               ),
@@ -109,17 +183,22 @@ class _ProfileSection extends StatelessWidget {
                 onTap: () async {
                   final String? code = await showDialog<String>(
                     context: context,
-                    builder: (BuildContext context) => SimpleDialog(
-                      title: const Text('Escolha a moeda'),
-                      children: kCurrencyOptions
-                          .map(
-                            (String c) => SimpleDialogOption(
-                              onPressed: () => Navigator.pop(context, c),
-                              child: Text('$c (${kCurrencySymbols[c]})'),
-                            ),
-                          )
-                          .toList(),
-                    ),
+                    builder:
+                        (BuildContext context) => SimpleDialog(
+                          title: const Text('Escolha a moeda'),
+                          children:
+                              kCurrencyOptions
+                                  .map(
+                                    (String c) => SimpleDialogOption(
+                                      onPressed:
+                                          () => Navigator.pop(context, c),
+                                      child: Text(
+                                        '$c (${kCurrencySymbols[c]})',
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                        ),
                   );
                   if (code != null) settings.setCurrency(code);
                 },
@@ -154,22 +233,26 @@ class _AppearanceSection extends StatelessWidget {
                 subtitle: Text(_themeLabel(settings.settings.themeMode)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
-                  final AppThemeMode? mode = await showModalBottomSheet<AppThemeMode>(
-                    context: context,
-                    builder: (BuildContext context) => SafeArea(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: AppThemeMode.values
-                            .map(
-                              (AppThemeMode m) => ListTile(
-                                title: Text(_themeLabel(m)),
-                                onTap: () => Navigator.pop(context, m),
+                  final AppThemeMode? mode =
+                      await showModalBottomSheet<AppThemeMode>(
+                        context: context,
+                        builder:
+                            (BuildContext context) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children:
+                                    AppThemeMode.values
+                                        .map(
+                                          (AppThemeMode m) => ListTile(
+                                            title: Text(_themeLabel(m)),
+                                            onTap:
+                                                () => Navigator.pop(context, m),
+                                          ),
+                                        )
+                                        .toList(),
                               ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                  );
+                            ),
+                      );
                   if (mode != null) settings.setThemeMode(mode);
                 },
               ),
@@ -185,11 +268,12 @@ class _AppearanceSection extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                onTap: () => _pickColor(
-                  context,
-                  colorFromHex(settings.settings.seedColorHex),
-                  settings.setSeedColor,
-                ),
+                onTap:
+                    () => _pickColor(
+                      context,
+                      colorFromHex(settings.settings.seedColorHex),
+                      settings.setSeedColor,
+                    ),
               ),
               const Divider(height: 1),
               ListTile(
@@ -203,19 +287,22 @@ class _AppearanceSection extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                onTap: () => _pickColor(
-                  context,
-                  colorFromHex(settings.settings.accentColorHex),
-                  settings.setAccentColor,
-                ),
+                onTap:
+                    () => _pickColor(
+                      context,
+                      colorFromHex(settings.settings.accentColorHex),
+                      settings.setAccentColor,
+                    ),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.wallpaper_outlined),
                 title: const Text('Imagem de fundo'),
-                subtitle: Text(bg == null || bg.isEmpty
-                    ? 'Sem imagem'
-                    : bg.split(RegExp(r'[\\/]')).last),
+                subtitle: Text(
+                  bg == null || bg.isEmpty
+                      ? 'Sem imagem'
+                      : bg.split(RegExp(r'[\\/]')).last,
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -281,25 +368,26 @@ class _AppearanceSection extends StatelessWidget {
                 onTap: () async {
                   final bool? confirm = await showDialog<bool>(
                     context: context,
-                    builder: (BuildContext context) => AlertDialog(
-                      title: const Text('Voltar à configuração original?'),
-                      content: const Text(
-                        'Restaura tema, cores, imagem de fundo, opacidade, '
-                        'tamanho da fonte e forma dos cards. Lançamentos, '
-                        'contas, metas, categorias e seus dados pessoais '
-                        'não serão alterados.',
-                      ),
-                      actions: <Widget>[
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('Cancelar'),
+                    builder:
+                        (BuildContext context) => AlertDialog(
+                          title: const Text('Voltar à configuração original?'),
+                          content: const Text(
+                            'Restaura tema, cores, imagem de fundo, opacidade, '
+                            'tamanho da fonte e forma dos cards. Lançamentos, '
+                            'contas, metas, categorias e seus dados pessoais '
+                            'não serão alterados.',
+                          ),
+                          actions: <Widget>[
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Cancelar'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('Restaurar'),
+                            ),
+                          ],
                         ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: const Text('Restaurar'),
-                        ),
-                      ],
-                    ),
                   );
                   if (confirm != true || !context.mounted) return;
                   settings.resetAppearance();
@@ -342,7 +430,10 @@ class _SoundSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const _SectionTitle('Sons e vibração', icon: Icons.volume_up_outlined),
+        const _SectionTitle(
+          kIsWeb ? 'Sons' : 'Sons e vibração',
+          icon: Icons.volume_up_outlined,
+        ),
         Card(
           child: Column(
             children: <Widget>[
@@ -352,30 +443,35 @@ class _SoundSection extends StatelessWidget {
                 value: settings.settings.soundEnabled,
                 onChanged: settings.setSoundEnabled,
               ),
-              const Divider(height: 1),
-              SwitchListTile(
-                secondary: const Icon(Icons.vibration),
-                title: const Text('Vibrar ao tocar'),
-                value: settings.settings.hapticsEnabled,
-                onChanged: settings.setHaptics,
-              ),
+              if (!kIsWeb) ...<Widget>[
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.vibration),
+                  title: const Text('Vibrar ao tocar'),
+                  value: settings.settings.hapticsEnabled,
+                  onChanged: settings.setHaptics,
+                ),
+              ],
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.touch_app_outlined),
                 title: const Text('Som de toque'),
-                subtitle: Text(tap == null
-                    ? 'Padrão do sistema'
-                    : tap.split(RegExp(r'[\\/]')).last),
+                subtitle: Text(
+                  tap == null
+                      ? 'Padrão do sistema'
+                      : tap.split(RegExp(r'[\\/]')).last,
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     IconButton(
                       icon: const Icon(Icons.play_arrow),
-                      onPressed: () => sound.playTap(
-                        path: tap,
-                        enabled: true,
-                        haptics: false,
-                      ),
+                      onPressed:
+                          () => sound.playTap(
+                            path: tap,
+                            enabled: true,
+                            haptics: false,
+                          ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.folder_open),
@@ -406,7 +502,8 @@ class _NotificationSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SettingsController settings = context.watch<SettingsController>();
-    final NotificationService notifications = context.read<NotificationService>();
+    final NotificationService notifications =
+        context.read<NotificationService>();
     final OverdueReminderService overdue =
         context.read<OverdueReminderService>();
     final MediaService media = context.read<MediaService>();
@@ -433,17 +530,23 @@ class _NotificationSection extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.music_note),
                 title: const Text('Som de notificação'),
-                subtitle: Text(sound == null
-                    ? 'Padrão do sistema'
-                    : sound.split(RegExp(r'[\\/]')).last),
+                subtitle: Text(
+                  sound == null
+                      ? 'Padrão do sistema'
+                      : sound.split(RegExp(r'[\\/]')).last,
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     IconButton(
                       icon: const Icon(Icons.play_arrow),
-                      onPressed: () => sound == null
-                          ? null
-                          : context.read<SoundService>().playFile(sound),
+                      onPressed:
+                          () =>
+                              sound == null
+                                  ? null
+                                  : context.read<SoundService>().playFile(
+                                    sound,
+                                  ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.folder_open),
@@ -465,10 +568,12 @@ class _NotificationSection extends StatelessWidget {
                 leading: const Icon(Icons.alarm),
                 title: const Text('Gerenciar lembretes'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => const RemindersScreen()),
-                ),
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RemindersScreen(),
+                      ),
+                    ),
               ),
               const Divider(height: 1),
               SwitchListTile(
@@ -502,7 +607,9 @@ class _NotificationSection extends StatelessWidget {
                     );
                     if (t != null) {
                       settings.setOverdueReminder(
-                          hour: t.hour, minute: t.minute);
+                        hour: t.hour,
+                        minute: t.minute,
+                      );
                       await overdue.sync();
                     }
                   },
@@ -539,29 +646,41 @@ class _BackupSection extends StatelessWidget {
         Card(
           child: Column(
             children: <Widget>[
-              ListTile(
-                leading: const Icon(Icons.mail_outline),
-                title: const Text('E-mail para backup'),
-                subtitle: Text(settings.settings.backupEmail.isEmpty
-                    ? 'Não definido'
-                    : settings.settings.backupEmail),
-                onTap: () async {
-                  final TextEditingController c = TextEditingController(
-                      text: settings.settings.backupEmail);
-                  final String? value = await _textDialog(
-                      context, 'E-mail para backup', c,
-                      keyboard: TextInputType.emailAddress);
-                  if (value != null) settings.setBackupEmail(value);
-                },
-              ),
-              const Divider(height: 1),
+              if (!kIsWeb) ...<Widget>[
+                ListTile(
+                  leading: const Icon(Icons.mail_outline),
+                  title: const Text('E-mail para backup'),
+                  subtitle: Text(
+                    settings.settings.backupEmail.isEmpty
+                        ? 'Não definido'
+                        : settings.settings.backupEmail,
+                  ),
+                  onTap: () async {
+                    final TextEditingController c = TextEditingController(
+                      text: settings.settings.backupEmail,
+                    );
+                    final String? value = await _textDialog(
+                      context,
+                      'E-mail para backup',
+                      c,
+                      keyboard: TextInputType.emailAddress,
+                    );
+                    if (value != null) settings.setBackupEmail(value);
+                  },
+                ),
+                const Divider(height: 1),
+              ],
               ListTile(
                 leading: const Icon(Icons.upload_file_outlined),
-                title: const Text('Enviar backup agora'),
+                title: const Text(
+                  kIsWeb ? 'Baixar backup agora' : 'Enviar backup agora',
+                ),
                 isThreeLine: true,
                 subtitle: Text(
                   <String>[
-                    'E-mail, WhatsApp ou Google Drive',
+                    kIsWeb
+                        ? 'Arquivo JSON salvo neste navegador'
+                        : 'E-mail, WhatsApp ou Google Drive',
                     last == null
                         ? 'Nunca enviado'
                         : 'Último: ${DateHelpers.dateTime.format(last)}',
@@ -569,13 +688,18 @@ class _BackupSection extends StatelessWidget {
                   ].join(' • '),
                 ),
                 onTap: () async {
-                  final String? destination =
-                      await _pickBackupDestination(context);
-                  if (destination == null) return;
+                  String? destination;
+                  if (kIsWeb) {
+                    destination = 'Download';
+                  } else {
+                    destination = await _pickBackupDestination(context);
+                    if (destination == null) return;
+                  }
                   await backup.shareBackup(
-                    email: destination == 'E-mail'
-                        ? settings.settings.backupEmail
-                        : null,
+                    email:
+                        destination == 'E-mail'
+                            ? settings.settings.backupEmail
+                            : null,
                     pin: protectBackup ? settings.settings.pin : null,
                     destination: destination,
                   );
@@ -587,51 +711,64 @@ class _BackupSection extends StatelessWidget {
                 leading: const Icon(Icons.restore_outlined),
                 title: const Text('Restaurar de um arquivo'),
                 subtitle: const Text('Substitui os dados atuais'),
-                onTap: () => _restore(context, backup, settings, finance,
-                    agenda, reminders),
+                onTap:
+                    () => _restore(
+                      context,
+                      backup,
+                      settings,
+                      finance,
+                      agenda,
+                      reminders,
+                    ),
               ),
-              const Divider(height: 1),
-              SwitchListTile(
-                secondary: const Icon(Icons.schedule_send_outlined),
-                title: const Text('Lembrar de fazer backup'),
-                subtitle: Text(
-                  'Todo dia às ${settings.settings.backupReminderHour.toString().padLeft(2, '0')}:${settings.settings.backupReminderMinute.toString().padLeft(2, '0')}',
-                ),
-                value: settings.settings.backupReminderEnabled,
-                onChanged: (bool v) async {
-                  settings.setBackupReminder(enabled: v);
-                  if (v) {
-                    await notifications.scheduleBackupReminder(
-                      settings.settings.backupReminderHour,
-                      settings.settings.backupReminderMinute,
-                    );
-                  } else {
-                    await notifications.cancelBackupReminder();
-                  }
-                },
-              ),
-              if (settings.settings.backupReminderEnabled) ...<Widget>[
+              if (!kIsWeb) ...<Widget>[
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.access_time),
-                  title: const Text('Horário do lembrete'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    final TimeOfDay? t = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay(
-                        hour: settings.settings.backupReminderHour,
-                        minute: settings.settings.backupReminderMinute,
-                      ),
-                    );
-                    if (t != null) {
-                      settings.setBackupReminder(
-                          hour: t.hour, minute: t.minute);
+                SwitchListTile(
+                  secondary: const Icon(Icons.schedule_send_outlined),
+                  title: const Text('Lembrar de fazer backup'),
+                  subtitle: Text(
+                    'Todo dia às ${settings.settings.backupReminderHour.toString().padLeft(2, '0')}:${settings.settings.backupReminderMinute.toString().padLeft(2, '0')}',
+                  ),
+                  value: settings.settings.backupReminderEnabled,
+                  onChanged: (bool v) async {
+                    settings.setBackupReminder(enabled: v);
+                    if (v) {
                       await notifications.scheduleBackupReminder(
-                          t.hour, t.minute);
+                        settings.settings.backupReminderHour,
+                        settings.settings.backupReminderMinute,
+                      );
+                    } else {
+                      await notifications.cancelBackupReminder();
                     }
                   },
                 ),
+                if (settings.settings.backupReminderEnabled) ...<Widget>[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.access_time),
+                    title: const Text('Horário do lembrete'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      final TimeOfDay? t = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: settings.settings.backupReminderHour,
+                          minute: settings.settings.backupReminderMinute,
+                        ),
+                      );
+                      if (t != null) {
+                        settings.setBackupReminder(
+                          hour: t.hour,
+                          minute: t.minute,
+                        );
+                        await notifications.scheduleBackupReminder(
+                          t.hour,
+                          t.minute,
+                        );
+                      }
+                    },
+                  ),
+                ],
               ],
             ],
           ),
@@ -643,37 +780,40 @@ class _BackupSection extends StatelessWidget {
   Future<String?> _pickBackupDestination(BuildContext context) {
     return showModalBottomSheet<String>(
       context: context,
-      builder: (BuildContext ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Enviar backup por',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
+      builder:
+          (BuildContext ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Enviar backup por',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.mail_outline),
+                  title: const Text('E-mail'),
+                  onTap: () => Navigator.pop(ctx, 'E-mail'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.chat_outlined),
+                  title: const Text('WhatsApp'),
+                  onTap: () => Navigator.pop(ctx, 'WhatsApp'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: const Text('Google Drive'),
+                  onTap: () => Navigator.pop(ctx, 'Google Drive'),
+                ),
+                const SizedBox(height: 8),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.mail_outline),
-              title: const Text('E-mail'),
-              onTap: () => Navigator.pop(ctx, 'E-mail'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.chat_outlined),
-              title: const Text('WhatsApp'),
-              onTap: () => Navigator.pop(ctx, 'WhatsApp'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.cloud_outlined),
-              title: const Text('Google Drive'),
-              onTap: () => Navigator.pop(ctx, 'Google Drive'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -687,19 +827,23 @@ class _BackupSection extends StatelessWidget {
   ) async {
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Restaurar backup?'),
-        content: const Text(
-            'Os dados atuais serão substituídos pelos dados do arquivo escolhido.'),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Continuar')),
-        ],
-      ),
+      builder:
+          (BuildContext context) => AlertDialog(
+            title: const Text('Restaurar backup?'),
+            content: const Text(
+              'Os dados atuais serão substituídos pelos dados do arquivo escolhido.',
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Continuar'),
+              ),
+            ],
+          ),
     );
     if (ok != true) return;
     final String? raw = await backup.pickBackupRaw();
@@ -793,12 +937,17 @@ class _AboutSection extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('${AppInfo.appName} • v${AppInfo.version}',
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  '${AppInfo.appName} • v${AppInfo.version}',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Text(
-                  'Gestor financeiro pessoal, 100% offline. Seus dados ficam apenas no seu aparelho, com backup opcional por e-mail, WhatsApp ou Google Drive.',
+                  kIsWeb
+                      ? 'Gestor financeiro pessoal, 100% local. Seus dados ficam apenas neste navegador, com backup criptografado em arquivo JSON.'
+                      : 'Gestor financeiro pessoal, 100% offline. Seus dados ficam apenas no seu aparelho, com backup opcional por e-mail, WhatsApp ou Google Drive.',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -819,24 +968,27 @@ Future<String?> _textDialog(
 }) {
   return showDialog<String>(
     context: context,
-    builder: (BuildContext context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        keyboardType: keyboard,
-        maxLength: maxLength,
-        decoration: const InputDecoration(labelText: 'Valor'),
-      ),
-      actions: <Widget>[
-        TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Salvar'),
+    builder:
+        (BuildContext context) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: keyboard,
+            maxLength: maxLength,
+            decoration: const InputDecoration(labelText: 'Valor'),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Salvar'),
+            ),
+          ],
         ),
-      ],
-    ),
   );
 }
 
@@ -846,99 +998,107 @@ Future<String?> _setPinDialog(BuildContext context) {
   String? error;
   return showDialog<String>(
     context: context,
-    builder: (BuildContext context) => StatefulBuilder(
-      builder: (BuildContext context, StateSetter setState) => AlertDialog(
-        title: const Text('Defina um PIN'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            TextField(
-              controller: pin,
-              autofocus: true,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              maxLength: SecurityRules.pinLength,
-              decoration: const InputDecoration(labelText: 'PIN (4 dígitos)'),
-            ),
-            TextField(
-              controller: confirm,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              maxLength: SecurityRules.pinLength,
-              decoration: const InputDecoration(labelText: 'Confirme o PIN'),
-            ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+    builder:
+        (BuildContext context) => StatefulBuilder(
+          builder:
+              (BuildContext context, StateSetter setState) => AlertDialog(
+                title: const Text('Defina um PIN'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    TextField(
+                      controller: pin,
+                      autofocus: true,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: SecurityRules.pinLength,
+                      decoration: const InputDecoration(
+                        labelText: 'PIN (4 dígitos)',
+                      ),
+                    ),
+                    TextField(
+                      controller: confirm,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: SecurityRules.pinLength,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirme o PIN',
+                      ),
+                    ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancelar'),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      final String a = pin.text.trim();
+                      final String b = confirm.text.trim();
+                      if (!RegExp(r'^\d{4}$').hasMatch(a)) {
+                        setState(() => error = 'Use exatamente 4 dígitos');
+                        return;
+                      }
+                      if (a != b) {
+                        setState(() => error = 'Os PINs não coincidem');
+                        return;
+                      }
+                      Navigator.pop(context, a);
+                    },
+                    child: const Text('Salvar'),
+                  ),
+                ],
               ),
-          ],
         ),
-        actions: <Widget>[
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () {
-              final String a = pin.text.trim();
-              final String b = confirm.text.trim();
-              if (!RegExp(r'^\d{4}$').hasMatch(a)) {
-                setState(() => error = 'Use exatamente 4 dígitos');
-                return;
-              }
-              if (a != b) {
-                setState(() => error = 'Os PINs não coincidem');
-                return;
-              }
-              Navigator.pop(context, a);
-            },
-            child: const Text('Salvar'),
-          ),
-        ],
-      ),
-    ),
   );
 }
 
-Future<String?> _pinDialog(
-  BuildContext context,
-  String title,
-  String message,
-) {
+Future<String?> _pinDialog(BuildContext context, String title, String message) {
   final TextEditingController controller = TextEditingController();
   return showDialog<String>(
     context: context,
-    builder: (BuildContext context) => AlertDialog(
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(message),
-          const SizedBox(height: 12),
-          TextField(
-            controller: controller,
-            autofocus: true,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            maxLength: SecurityRules.pinLength,
-            decoration: const InputDecoration(labelText: 'PIN'),
+    builder:
+        (BuildContext context) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(message),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: SecurityRules.pinLength,
+                decoration: const InputDecoration(labelText: 'PIN'),
+              ),
+            ],
           ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Restaurar'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Restaurar'),
+            ),
+          ],
         ),
-      ],
-    ),
   );
 }
 
@@ -950,26 +1110,29 @@ Future<void> _pickColor(
   Color current = initial;
   final Color? result = await showDialog<Color>(
     context: context,
-    builder: (BuildContext context) => AlertDialog(
-      title: const Text('Escolha uma cor'),
-      content: SingleChildScrollView(
-        child: ColorPicker(
-          pickerColor: current,
-          onColorChanged: (Color c) => current = c,
-          enableAlpha: false,
-          labelTypes: const <ColorLabelType>[],
-          pickerAreaHeightPercent: 0.7,
+    builder:
+        (BuildContext context) => AlertDialog(
+          title: const Text('Escolha uma cor'),
+          content: SingleChildScrollView(
+            child: ColorPicker(
+              pickerColor: current,
+              onColorChanged: (Color c) => current = c,
+              enableAlpha: false,
+              labelTypes: const <ColorLabelType>[],
+              pickerAreaHeightPercent: 0.7,
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, current),
+              child: const Text('Escolher'),
+            ),
+          ],
         ),
-      ),
-      actions: <Widget>[
-        TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, current),
-          child: const Text('Escolher'),
-        ),
-      ],
-    ),
   );
   if (result != null) {
     onPicked(colorToHex(result));

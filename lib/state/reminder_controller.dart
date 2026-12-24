@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
+import '../core/storage/storage_service.dart';
 import '../data/models/reminder.dart';
-import '../data/storage/local_database.dart';
 
 typedef ReminderScheduler = Future<void> Function(List<Reminder> reminders);
 
@@ -11,7 +11,7 @@ class ReminderController extends ChangeNotifier {
     reminders = _db.listOf(DbKeys.reminders).map(Reminder.fromJson).toList();
   }
 
-  final LocalDatabase _db;
+  final StorageService _db;
   late List<Reminder> reminders;
   ReminderScheduler? scheduler;
 
@@ -21,8 +21,7 @@ class ReminderController extends ChangeNotifier {
     return list;
   }
 
-  int get activeCount =>
-      reminders.where((Reminder r) => r.enabled).length;
+  int get activeCount => reminders.where((Reminder r) => r.enabled).length;
 
   void add(Reminder r) {
     reminders.add(r);
@@ -67,12 +66,13 @@ class ReminderController extends ChangeNotifier {
     }
   }
 
-  void _persist() =>
-      _db.setList(DbKeys.reminders, reminders.map((Reminder e) => e.toJson()).toList());
+  void _persist() => _db.setList(
+    DbKeys.reminders,
+    reminders.map((Reminder e) => e.toJson()).toList(),
+  );
 
   void reload() {
-    reminders =
-        _db.listOf(DbKeys.reminders).map(Reminder.fromJson).toList();
+    reminders = _db.listOf(DbKeys.reminders).map(Reminder.fromJson).toList();
     notifyListeners();
     _reschedule();
   }

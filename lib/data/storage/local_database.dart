@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-class LocalDatabase {
+import '../../core/storage/storage_service.dart';
+
+class LocalDatabase implements StorageService {
   LocalDatabase._(this._file, this._data);
 
   final File? _file;
@@ -38,8 +40,10 @@ class LocalDatabase {
     return LocalDatabase._(file, data);
   }
 
+  @override
   Map<String, dynamic> get raw => _data;
 
+  @override
   List<Map<String, dynamic>> listOf(String key) {
     final Object? value = _data[key];
     if (value is List) {
@@ -51,11 +55,13 @@ class LocalDatabase {
     return <Map<String, dynamic>>[];
   }
 
+  @override
   void setList(String key, List<Map<String, dynamic>> value) {
     _data[key] = value;
     scheduleSave();
   }
 
+  @override
   Map<String, dynamic> mapOf(String key) {
     final Object? value = _data[key];
     if (value is Map) {
@@ -64,23 +70,28 @@ class LocalDatabase {
     return <String, dynamic>{};
   }
 
+  @override
   void setMap(String key, Map<String, dynamic> value) {
     _data[key] = value;
     scheduleSave();
   }
 
+  @override
   void replaceAll(Map<String, dynamic> data) {
     _data = Map<String, dynamic>.from(data);
     scheduleSave();
   }
 
+  @override
   Map<String, dynamic> snapshot() =>
       jsonDecode(jsonEncode(_data)) as Map<String, dynamic>;
 
+  @override
   void scheduleSave() {
     _writeQueue = _writeQueue.then((_) => _save());
   }
 
+  @override
   Future<void> flush() => _writeQueue;
 
   Future<void> _save() async {

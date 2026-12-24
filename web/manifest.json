@@ -1,0 +1,17 @@
+{
+  "name": "ZOOM — Gestor Financeiro",
+  "short_name": "ZOOM",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#080911",
+  "theme_color": "#080911",
+  "description": "Gestor financeiro pessoal, 100% offline e personalizável. Seus dados ficam no seu dispositivo.",
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
