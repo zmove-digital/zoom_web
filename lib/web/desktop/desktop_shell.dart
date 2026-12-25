@@ -1,0 +1,852 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/utils/formatters.dart';
+import '../../data/models/account.dart';
+import '../../screens/accounts/accounts_screen.dart';
+import '../../screens/agenda/agenda_screen.dart';
+import '../../screens/budgets/budgets_screen.dart';
+import '../../screens/goals/goals_screen.dart';
+import '../../screens/reports/reports_screen.dart';
+import '../../screens/settings/settings_screen.dart';
+import '../../screens/transactions/transaction_editor_screen.dart';
+import '../../screens/transactions/transactions_screen.dart';
+import '../../state/settings_controller.dart';
+import '../../state/finance_controller.dart';
+import '../web_entitlement_controller.dart';
+import 'desktop_dashboard.dart';
+import 'desktop_theme.dart';
+
+/// Shell desktop/web com barra lateral fixa e área principal responsiva.
+class DesktopShell extends StatefulWidget {
+  const DesktopShell({super.key});
+
+  @override
+  State<DesktopShell> createState() => _DesktopShellState();
+}
+
+class _DesktopNav {
+  const _DesktopNav(this.label, this.icon, this.selectedIcon, this.builder);
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final Widget Function(DateTime month, ValueChanged<DateTime> onMonth) builder;
+}
+
+class _DesktopShellState extends State<DesktopShell> {
+  int _index = 0;
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  void _changeMonth(int delta) {
+    setState(() {
+      _month = DateTime(_month.year, _month.month + delta);
+    });
+  }
+
+  static final List<_DesktopNav> _items = <_DesktopNav>[
+    _DesktopNav(
+      'Dashboard',
+      Icons.dashboard_outlined,
+      Icons.dashboard_rounded,
+      (DateTime m, ValueChanged<DateTime> cb) =>
+          DesktopDashboard(month: m, onMonthChanged: cb),
+    ),
+    _DesktopNav(
+      'Contas',
+      Icons.account_balance_wallet_outlined,
+      Icons.account_balance_wallet_rounded,
+      (_, __) => const AccountsScreen(),
+    ),
+    _DesktopNav(
+      'Transações',
+      Icons.list_alt_outlined,
+      Icons.list_alt_rounded,
+      (_, __) => const TransactionsScreen(),
+    ),
+    _DesktopNav(
+      'Cartões de crédito',
+      Icons.credit_card_outlined,
+      Icons.credit_card_rounded,
+      (_, __) => const _CreditCardsScreen(),
+    ),
+    _DesktopNav(
+      'Planejamento',
+      Icons.pie_chart_outline_rounded,
+      Icons.pie_chart_rounded,
+      (_, __) => const BudgetsScreen(),
+    ),
+    _DesktopNav(
+      'Relatórios',
+      Icons.insights_outlined,
+      Icons.insights_rounded,
+      (_, __) => const ReportsScreen(),
+    ),
+    _DesktopNav(
+      'Planejamentos',
+      Icons.flag_outlined,
+      Icons.flag_rounded,
+      (_, __) => const GoalsScreen(),
+    ),
+    _DesktopNav(
+      'Diário',
+      Icons.edit_note_outlined,
+      Icons.edit_note_rounded,
+      (_, __) => const AgendaScreen(),
+    ),
+    _DesktopNav(
+      'Configurações',
+      Icons.settings_outlined,
+      Icons.settings_rounded,
+      (_, __) => const SettingsScreen(),
+    ),
+    _DesktopNav(
+      'Central de ajuda',
+      Icons.help_outline_rounded,
+      Icons.help_rounded,
+      (_, __) => const _HelpScreen(),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final SettingsController settings = context.watch<SettingsController>();
+    final double width = MediaQuery.sizeOf(context).width;
+    final bool fullSidebar = width >= 1040;
+    final bool railSidebar = width >= 680 && width < 1040;
+    final bool mobileNav = width < 680;
+    final _DesktopNav current = _items[_index];
+
+    final Widget mainContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _TopBar(
+          month: _month,
+          onPrev: () => _changeMonth(-1),
+          onNext: () => _changeMonth(1),
+          onToday: () => setState(() {
+            _month = DateTime(DateTime.now().year, DateTime.now().month);
+          }),
+          showMenu: mobileNav,
+          onOpenMenu: () => Scaffold.of(context).openDrawer(),
+        ),
+        Expanded(
+          child: current.builder(_month, (DateTime m) => setState(() => _month = m)),
+        ),
+      ],
+    );
+
+    return Theme(
+      data: buildDesktopTheme(settings.settings),
+      child: Scaffold(
+        backgroundColor: DesktopPalette.background,
+        drawer: mobileNav ? _DrawerMenu(items: _items, index: _index, onSelect: _select) : null,
+        body: Row(
+          children: <Widget>[
+            if (fullSidebar)
+              _Sidebar(
+                items: _items,
+                index: _index,
+                onSelect: _select,
+                onNew: _newTransaction,
+                compact: false,
+              )
+            else if (railSidebar)
+              _Sidebar(
+                items: _items,
+                index: _index,
+                onSelect: _select,
+                onNew: _newTransaction,
+                compact: true,
+              ),
+            Expanded(child: mainContent),
+          ],
+        ),
+        bottomNavigationBar: mobileNav
+            ? NavigationBar(
+                selectedIndex: _mobileIndex(_index),
+                onDestinationSelected: (int i) => _select(_mobileToDesktop(i)),
+                destinations: const <NavigationDestination>[
+                  NavigationDestination(
+                    icon: Icon(Icons.dashboard_outlined),
+                    selectedIcon: Icon(Icons.dashboard_rounded),
+                    label: 'Início',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.list_alt_outlined),
+                    selectedIcon: Icon(Icons.list_alt_rounded),
+                    label: 'Extrato',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.insights_outlined),
+                    selectedIcon: Icon(Icons.insights_rounded),
+                    label: 'Relatórios',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.edit_note_outlined),
+                    selectedIcon: Icon(Icons.edit_note_rounded),
+                    label: 'Diário',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings_rounded),
+                    label: 'Ajustes',
+                  ),
+                ],
+              )
+            : null,
+      ),
+    );
+  }
+
+  void _select(int index) {
+    setState(() => _index = index);
+    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+  }
+
+  void _newTransaction() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TransactionEditorScreen()),
+    );
+  }
+
+  static int _mobileIndex(int desktopIndex) => switch (desktopIndex) {
+    0 => 0,
+    2 => 1,
+    5 => 2,
+    7 => 3,
+    8 => 4,
+    _ => 0,
+  };
+
+  static int _mobileToDesktop(int mobileIndex) => switch (mobileIndex) {
+    0 => 0,
+    1 => 2,
+    2 => 5,
+    3 => 7,
+    4 => 8,
+    _ => 0,
+  };
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({
+    required this.items,
+    required this.index,
+    required this.onSelect,
+    required this.onNew,
+    required this.compact,
+  });
+
+  final List<_DesktopNav> items;
+  final int index;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onNew;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final double width = compact ? 76 : 244;
+    return Container(
+      width: width,
+      decoration: const BoxDecoration(
+        color: DesktopPalette.sidebar,
+        border: Border(right: BorderSide(color: DesktopPalette.border)),
+      ),
+      child: Column(
+        crossAxisAlignment:
+            compact ? CrossAxisAlignment.center : CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsets.fromLTRB(compact ? 0 : 20, 22, compact ? 0 : 20, 16),
+            child: Row(
+              mainAxisAlignment:
+                  compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: DesktopPalette.purple.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.savings_rounded,
+                    color: DesktopPalette.purple,
+                    size: 24,
+                  ),
+                ),
+                if (!compact) ...<Widget>[
+                  const SizedBox(width: 12),
+                  Text(
+                    'ZOOM',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: DesktopPalette.text,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18),
+            child: SizedBox(
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: onNew,
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: compact ? const SizedBox.shrink() : const Text('+ Novo'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: DesktopPalette.purple,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 16),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
+              child: Column(
+                crossAxisAlignment: compact
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < items.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Tooltip(
+                        message: compact ? items[i].label : '',
+                        child: _SidebarItem(
+                          item: items[i],
+                          selected: i == index,
+                          compact: compact,
+                          onTap: () => onSelect(i),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 18, vertical: 14),
+            child: compact
+                ? const Icon(
+                    Icons.lock_outline_rounded,
+                    size: 18,
+                    color: DesktopPalette.muted,
+                  )
+                : Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 16,
+                        color: DesktopPalette.muted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Seus dados ficam neste dispositivo',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: DesktopPalette.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.item,
+    required this.selected,
+    required this.compact,
+    required this.onTap,
+  });
+
+  final _DesktopNav item;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color fg = selected ? DesktopPalette.purple : DesktopPalette.muted;
+    final Color bg = selected
+        ? DesktopPalette.purple.withValues(alpha: 0.16)
+        : Colors.transparent;
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 0 : 12,
+            vertical: 11,
+          ),
+          child: Row(
+            mainAxisAlignment:
+                compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: <Widget>[
+              Icon(selected ? item.selectedIcon : item.icon, size: 20, color: fg),
+              if (!compact) ...<Widget>[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    item.label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: selected ? DesktopPalette.text : DesktopPalette.muted,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.month,
+    required this.onPrev,
+    required this.onNext,
+    required this.onToday,
+    required this.showMenu,
+    required this.onOpenMenu,
+  });
+
+  final DateTime month;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+  final VoidCallback onToday;
+  final bool showMenu;
+  final VoidCallback onOpenMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final WebEntitlementController web = context.watch<WebEntitlementController>();
+    final SettingsController settings = context.watch<SettingsController>();
+    final String name = settings.settings.userName.trim();
+    final String label = _monthLabel(month);
+
+    return Container(
+      height: 68,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: const BoxDecoration(
+        color: DesktopPalette.background,
+        border: Border(bottom: BorderSide(color: DesktopPalette.border)),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (showMenu)
+            IconButton(
+              onPressed: onOpenMenu,
+              icon: const Icon(Icons.menu_rounded),
+              color: DesktopPalette.muted,
+            )
+          else
+            const SizedBox(width: 36),
+          const Spacer(),
+          Container(
+            decoration: BoxDecoration(
+              color: DesktopPalette.sidebar,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: DesktopPalette.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  onPressed: onPrev,
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  color: DesktopPalette.muted,
+                  tooltip: 'Mês anterior',
+                  visualDensity: VisualDensity.compact,
+                ),
+                InkWell(
+                  onTap: onToday,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: DesktopPalette.text,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: onNext,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  color: DesktopPalette.muted,
+                  tooltip: 'Próximo mês',
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          PopupMenuButton<String>(
+            tooltip: 'Conta',
+            offset: const Offset(0, 48),
+            color: DesktopPalette.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: DesktopPalette.border),
+            ),
+            onSelected: (String value) {
+              if (value == 'settings') {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                );
+              } else if (value == 'signout') {
+                web.signOut();
+              }
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                enabled: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      name.isEmpty ? 'Conta ZOOM' : name,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: DesktopPalette.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      web.inPreview
+                          ? 'Modo prévia (sem login)'
+                          : (web.user?.email ?? 'Não conectada'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: DesktopPalette.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'settings',
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.settings_outlined,
+                      color: DesktopPalette.muted, size: 20),
+                  title: Text('Configurações'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              if (!web.inPreview)
+                const PopupMenuItem<String>(
+                  value: 'signout',
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(Icons.logout,
+                        color: DesktopPalette.red, size: 20),
+                    title: Text('Sair da conta'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+            ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: DesktopPalette.purple.withValues(alpha: 0.2),
+                  child: Text(
+                    (name.isEmpty ? 'Z' : name.substring(0, 1)).toUpperCase(),
+                    style: const TextStyle(
+                      color: DesktopPalette.purple,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (MediaQuery.sizeOf(context).width >= 900) ...<Widget>[
+                  const SizedBox(width: 8),
+                  Text(
+                    name.isEmpty ? 'Minha conta' : name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: DesktopPalette.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 18, color: DesktopPalette.muted),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _monthLabel(DateTime month) {
+    const List<String> names = <String>[
+      'Janeiro',
+      'Fevereiro',
+      'Março',
+      'Abril',
+      'Maio',
+      'Junho',
+      'Julho',
+      'Agosto',
+      'Setembro',
+      'Outubro',
+      'Novembro',
+      'Dezembro',
+    ];
+    return '${names[(month.month - 1).clamp(0, 11)]} ${month.year}';
+  }
+}
+
+class _DrawerMenu extends StatelessWidget {
+  const _DrawerMenu({
+    required this.items,
+    required this.index,
+    required this.onSelect,
+  });
+
+  final List<_DesktopNav> items;
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Drawer(
+      backgroundColor: DesktopPalette.sidebar,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'ZOOM',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: DesktopPalette.text,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: <Widget>[
+                  for (int i = 0; i < items.length; i++)
+                    _SidebarItem(
+                      item: items[i],
+                      selected: i == index,
+                      compact: false,
+                      onTap: () => onSelect(i),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Painel de cartões de crédito: mostra as contas do tipo cartão e o total
+/// gasto no mês, com atalho para gerenciar contas.
+class _CreditCardsScreen extends StatelessWidget {
+  const _CreditCardsScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final FinanceController finance = context.watch<FinanceController>();
+    final SettingsController settings = context.watch<SettingsController>();
+    final ThemeData theme = Theme.of(context);
+    final List<Account> cards = finance.accounts
+        .where((Account a) => a.type == AccountType.credit)
+        .toList();
+    final String sym = settings.currencySymbol;
+
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: <Widget>[
+        Text(
+          'Cartões de crédito',
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: DesktopPalette.text,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 20),
+        if (cards.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: DesktopPalette.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: DesktopPalette.border),
+            ),
+            child: Column(
+              children: <Widget>[
+                const Icon(Icons.credit_card_outlined,
+                    size: 48, color: DesktopPalette.muted),
+                const SizedBox(height: 12),
+                Text(
+                  'Nenhum cartão de crédito cadastrado',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: DesktopPalette.muted,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccountsScreen(),
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: DesktopPalette.purple,
+                  ),
+                  child: const Text('Cadastrar em Contas'),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final Account card in cards) ...<Widget>[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: DesktopPalette.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: DesktopPalette.border),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: DesktopPalette.blue.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.credit_card_outlined,
+                        color: DesktopPalette.blue),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      card.name,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: DesktopPalette.text,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    Money.format(card.initialBalance, '', symbol: sym),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: DesktopPalette.text,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+      ],
+    );
+  }
+}
+
+/// Central de ajuda com orientações sobre dados locais e backup.
+class _HelpScreen extends StatelessWidget {
+  const _HelpScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    const List<(String, String)> topics = <(String, String)>[
+      ('Onde ficam meus dados?',
+          'Todos os lançamentos ficam apenas neste navegador (IndexedDB). Nada é enviado para servidores financeiros.'),
+      ('Como faço backup?',
+          'Em Configurações → Backup dos dados → Baixar backup agora. Guarde o arquivo JSON em local seguro.'),
+      ('Posso usar no celular?',
+          'Sim. Baixe o backup neste navegador e restaure no app usando a mesma opção de restauração.'),
+      ('Como troco tema e cores?',
+          'Em Configurações → Aparência você personaliza tema, cores, opacidade e tamanho da fonte.'),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: <Widget>[
+        Text(
+          'Central de ajuda',
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: DesktopPalette.text,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 20),
+        for (final (String title, String body) in topics) ...<Widget>[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: DesktopPalette.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: DesktopPalette.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: DesktopPalette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  body,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: DesktopPalette.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

@@ -11,6 +11,7 @@ import 'screens/paywall/paywall_screen.dart';
 import 'screens/shell/app_shell.dart';
 import 'screens/lock/lock_screen.dart';
 import 'screens/splash/splash_screen.dart';
+import 'web/desktop/desktop_shell.dart';
 import 'web/web_auth_screen.dart';
 import 'web/web_entitlement_controller.dart';
 import 'web/web_paywall_screen.dart';
@@ -70,6 +71,7 @@ class _Root extends StatelessWidget {
     if (settings.settings.pinEnabled && settings.settings.pin.isNotEmpty) {
       return const LockScreen();
     }
+    if (kIsWeb) return const DesktopShell();
     return const AppShell();
   }
 }

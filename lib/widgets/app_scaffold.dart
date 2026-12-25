@@ -26,6 +26,21 @@ class AppScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget content = SafeArea(
+      top: title == null && actions == null,
+      bottom: false,
+      child: Padding(
+        padding: padding,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: body,
+          ),
+        ),
+      ),
+    );
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
@@ -39,13 +54,7 @@ class AppScaffold extends StatelessWidget {
               title: title == null ? null : Text(title!),
               actions: actions,
             ),
-      body: GradientBackground(
-        child: SafeArea(
-          top: title == null && actions == null,
-          bottom: false,
-          child: Padding(padding: padding, child: body),
-        ),
-      ),
+      body: GradientBackground(child: content),
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomNavigationBar,
     );
