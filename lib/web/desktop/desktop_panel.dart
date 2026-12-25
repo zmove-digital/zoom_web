@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/formatters.dart';
-import '../../data/models/account.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../screens/transactions/transaction_editor_screen.dart';
@@ -12,11 +11,11 @@ import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
 import 'desktop_theme.dart';
 
-/// Conteúdo do Dashboard no layout desktop/web.
+/// Conteúdo do Painel Central no layout desktop/web.
 /// Usa os dados reais do FinanceController; quando não há lançamentos,
 /// exibe dados de exemplo em reais (sinalizados como exemplo).
-class DesktopDashboard extends StatelessWidget {
-  const DesktopDashboard({
+class DesktopPanel extends StatelessWidget {
+  const DesktopPanel({
     required this.month,
     required this.onMonthChanged,
     super.key,
@@ -47,12 +46,6 @@ class DesktopDashboard extends StatelessWidget {
         ? 3180.40
         : finance.sumFor(monthTx, TransactionType.expense);
     final double balance = sample ? 8450 : finance.totalBalance;
-    final double credit = sample
-        ? 1240.80
-        : monthTx
-            .where((Transaction t) => t.type == TransactionType.expense)
-            .where((Transaction t) => _isCreditAccount(finance, t.accountId))
-            .fold<double>(0, (double sum, Transaction t) => sum + t.amount);
 
     final List<_Slice> expenseSlices = sample
         ? const <_Slice>[
@@ -81,7 +74,7 @@ class DesktopDashboard extends StatelessWidget {
       builder: (BuildContext context, BoxConstraints constraints) {
         final double width = constraints.maxWidth;
         const double gap = 16;
-        final int cardCols = width >= 760 ? 4 : (width >= 480 ? 2 : 1);
+        final int cardCols = width >= 760 ? 3 : (width >= 480 ? 2 : 1);
         final bool sideBySide = width >= 700;
 
         return ListView(
@@ -94,7 +87,7 @@ class DesktopDashboard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Dashboard',
+                        'Painel Central',
                         style: theme.textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: DesktopPalette.text,
@@ -160,14 +153,6 @@ class DesktopDashboard extends StatelessWidget {
                   Icons.arrow_upward_rounded,
                   DesktopPalette.red,
                   'Saídas de ${DateFormatMonth.label(month)}',
-                  hidden: settings.settings.hideBalance,
-                ),
-                _SummaryCardData(
-                  'Cartão de crédito',
-                  Money.format(credit, '', symbol: sym),
-                  Icons.credit_card_outlined,
-                  DesktopPalette.blue,
-                  'Lançamentos no cartão',
                   hidden: settings.settings.hideBalance,
                 ),
               ],
@@ -260,14 +245,6 @@ class DesktopDashboard extends StatelessWidget {
         );
       },
     );
-  }
-
-  static bool _isCreditAccount(FinanceController finance, String? accountId) {
-    if (accountId == null) return false;
-    for (final Account account in finance.accounts) {
-      if (account.id == accountId) return account.type == AccountType.credit;
-    }
-    return false;
   }
 
   static List<_Slice> _group(

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'category.dart';
 
-enum AccountType { cash, checking, savings, credit, investment, other }
+enum AccountType { cash, checking, savings, investment, other }
 
 AccountType accountTypeFromName(String name) {
   return AccountType.values.firstWhere(
@@ -20,8 +20,6 @@ extension AccountTypeMeta on AccountType {
         return 'Conta Corrente / Banco';
       case AccountType.savings:
         return 'Poupança';
-      case AccountType.credit:
-        return 'Cartão de Crédito';
       case AccountType.investment:
         return 'Investimento';
       case AccountType.other:
@@ -37,8 +35,6 @@ extension AccountTypeMeta on AccountType {
         return 'Banco';
       case AccountType.savings:
         return 'Poupança';
-      case AccountType.credit:
-        return 'Cartão';
       case AccountType.investment:
         return 'Investimento';
       case AccountType.other:
@@ -54,8 +50,6 @@ extension AccountTypeMeta on AccountType {
         return Icons.account_balance_outlined;
       case AccountType.savings:
         return Icons.savings_outlined;
-      case AccountType.credit:
-        return Icons.credit_card_outlined;
       case AccountType.investment:
         return Icons.trending_up_outlined;
       case AccountType.other:
@@ -71,8 +65,6 @@ extension AccountTypeMeta on AccountType {
         return '457B9D';
       case AccountType.savings:
         return '4ECDC4';
-      case AccountType.credit:
-        return 'EF476F';
       case AccountType.investment:
         return 'A06CD5';
       case AccountType.other:

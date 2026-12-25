@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings.dart';
 
-/// Paleta do dashboard desktop (tema escuro grafite).
+/// Paleta do Painel Central desktop (tema escuro grafite).
 class DesktopPalette {
   static const Color background = Color(0xFF111217);
   static const Color sidebar = Color(0xFF16181F);

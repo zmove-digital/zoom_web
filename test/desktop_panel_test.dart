@@ -4,10 +4,10 @@ import 'package:provider/provider.dart';
 import 'package:zoom/data/storage/local_database.dart';
 import 'package:zoom/state/finance_controller.dart';
 import 'package:zoom/state/settings_controller.dart';
-import 'package:zoom/web/desktop/desktop_dashboard.dart';
+import 'package:zoom/web/desktop/desktop_panel.dart';
 
 void main() {
-  testWidgets('dashboard desktop renderiza cards, rosca e estado vazio', (
+  testWidgets('painel central desktop renderiza cards, rosca e estado vazio', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1360, 900);
@@ -27,7 +27,7 @@ void main() {
         ],
         child: MaterialApp(
           home: Scaffold(
-            body: DesktopDashboard(
+            body: DesktopPanel(
               month: DateTime(2026, 12),
               onMonthChanged: (_) {},
             ),
@@ -37,12 +37,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Painel Central'), findsOneWidget);
     expect(find.text('Dados de exemplo'), findsOneWidget);
     expect(find.text('Saldo atual'), findsOneWidget);
     expect(find.text('Receitas'), findsWidgets);
     expect(find.text('Despesas'), findsWidgets);
-    expect(find.text('Cartão de crédito'), findsOneWidget);
+    expect(find.text('Cartão de crédito'), findsNothing);
     expect(find.text('Despesas por categoria'), findsOneWidget);
     expect(find.text('Receitas por categoria'), findsOneWidget);
     expect(find.text('Nenhuma receita registrada neste mês'), findsOneWidget);

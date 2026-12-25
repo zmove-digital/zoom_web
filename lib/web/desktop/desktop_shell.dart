@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/utils/formatters.dart';
-import '../../data/models/account.dart';
 import '../../screens/accounts/accounts_screen.dart';
 import '../../screens/agenda/agenda_screen.dart';
 import '../../screens/budgets/budgets_screen.dart';
@@ -12,9 +10,8 @@ import '../../screens/settings/settings_screen.dart';
 import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../screens/transactions/transactions_screen.dart';
 import '../../state/settings_controller.dart';
-import '../../state/finance_controller.dart';
 import '../web_entitlement_controller.dart';
-import 'desktop_dashboard.dart';
+import 'desktop_panel.dart';
 import 'desktop_theme.dart';
 
 /// Shell desktop/web com barra lateral fixa e área principal responsiva.
@@ -46,11 +43,11 @@ class _DesktopShellState extends State<DesktopShell> {
 
   static final List<_DesktopNav> _items = <_DesktopNav>[
     _DesktopNav(
-      'Dashboard',
+      'Painel Central',
       Icons.dashboard_outlined,
       Icons.dashboard_rounded,
       (DateTime m, ValueChanged<DateTime> cb) =>
-          DesktopDashboard(month: m, onMonthChanged: cb),
+          DesktopPanel(month: m, onMonthChanged: cb),
     ),
     _DesktopNav(
       'Contas',
@@ -63,12 +60,6 @@ class _DesktopShellState extends State<DesktopShell> {
       Icons.list_alt_outlined,
       Icons.list_alt_rounded,
       (_, __) => const TransactionsScreen(),
-    ),
-    _DesktopNav(
-      'Cartões de crédito',
-      Icons.credit_card_outlined,
-      Icons.credit_card_rounded,
-      (_, __) => const _CreditCardsScreen(),
     ),
     _DesktopNav(
       'Planejamento',
@@ -213,18 +204,18 @@ class _DesktopShellState extends State<DesktopShell> {
   static int _mobileIndex(int desktopIndex) => switch (desktopIndex) {
     0 => 0,
     2 => 1,
-    5 => 2,
-    7 => 3,
-    8 => 4,
+    4 => 2,
+    6 => 3,
+    7 => 4,
     _ => 0,
   };
 
   static int _mobileToDesktop(int mobileIndex) => switch (mobileIndex) {
     0 => 0,
     1 => 2,
-    2 => 5,
-    3 => 7,
-    4 => 8,
+    2 => 4,
+    3 => 6,
+    4 => 7,
     _ => 0,
   };
 }
@@ -676,114 +667,6 @@ class _DrawerMenu extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Painel de cartões de crédito: mostra as contas do tipo cartão e o total
-/// gasto no mês, com atalho para gerenciar contas.
-class _CreditCardsScreen extends StatelessWidget {
-  const _CreditCardsScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final FinanceController finance = context.watch<FinanceController>();
-    final SettingsController settings = context.watch<SettingsController>();
-    final ThemeData theme = Theme.of(context);
-    final List<Account> cards = finance.accounts
-        .where((Account a) => a.type == AccountType.credit)
-        .toList();
-    final String sym = settings.currencySymbol;
-
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: <Widget>[
-        Text(
-          'Cartões de crédito',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            color: DesktopPalette.text,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 20),
-        if (cards.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: DesktopPalette.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: DesktopPalette.border),
-            ),
-            child: Column(
-              children: <Widget>[
-                const Icon(Icons.credit_card_outlined,
-                    size: 48, color: DesktopPalette.muted),
-                const SizedBox(height: 12),
-                Text(
-                  'Nenhum cartão de crédito cadastrado',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: DesktopPalette.muted,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AccountsScreen(),
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: DesktopPalette.purple,
-                  ),
-                  child: const Text('Cadastrar em Contas'),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final Account card in cards) ...<Widget>[
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: DesktopPalette.card,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: DesktopPalette.border),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: DesktopPalette.blue.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.credit_card_outlined,
-                        color: DesktopPalette.blue),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      card.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: DesktopPalette.text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    Money.format(card.initialBalance, '', symbol: sym),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: DesktopPalette.text,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-      ],
     );
   }
 }

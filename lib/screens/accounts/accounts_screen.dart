@@ -37,7 +37,7 @@ class AccountsScreen extends StatelessWidget {
                 icon: Icons.account_balance_wallet_outlined,
                 title: 'Nenhuma conta ainda',
                 message:
-                    'Crie contas como Carteira, Banco ou Cartão de Crédito e acompanhe o saldo de cada uma.',
+                    'Crie contas como Carteira, Banco ou Poupança e acompanhe o saldo de cada uma.',
                 action: FilledButton.icon(
                   onPressed: () => _openEditor(context, null),
                   icon: const Icon(Icons.add),
