@@ -322,7 +322,38 @@ class _AppearanceSection extends StatelessWidget {
                   if (path != null) settings.setBackgroundImage(path);
                 },
               ),
-              if (bg != null && bg.isNotEmpty) ...<Widget>[
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.person_outlined),
+                title: const Text('Foto de perfil'),
+                subtitle: Text(
+                  settings.settings.profileImagePath == null 
+                      ? 'Sem foto'
+                      : settings.settings.profileImagePath!.isEmpty
+                      ? 'Sem foto'
+                      : 'Foto definida',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (settings.settings.profileImagePath != null && 
+                        settings.settings.profileImagePath!.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {
+                          settings.setProfileImage(null);
+                        },
+                      ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+                onTap: () async {
+                  final String? path = await media.pickImage();
+                  if (path != null) settings.setProfileImage(path);
+                },
+              ),
+              if (settings.settings.profileImagePath != null && 
+                  settings.settings.profileImagePath!.isNotEmpty) ...<Widget>[
                 const Divider(height: 1),
                 _sliderTile(
                   context,

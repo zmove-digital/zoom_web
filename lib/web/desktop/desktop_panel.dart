@@ -164,22 +164,6 @@ class DesktopPanel extends StatelessWidget {
                     children: <Widget>[
                       Expanded(
                         child: _CategoryPanel(
-                          title: 'Despesas por categoria',
-                          slices: expenseSlices,
-                          emptyMessage: 'Nenhuma despesa neste mês',
-                          linkLabel: 'Ver mais',
-                          onLink: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const TransactionsScreen(
-                                initialType: TransactionType.expense,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: gap),
-                      Expanded(
-                        child: _CategoryPanel(
                           title: 'Receitas por categoria',
                           slices: incomeSlices,
                           emptyMessage: 'Nenhuma receita registrada neste mês',
@@ -194,24 +178,26 @@ class DesktopPanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ],
-                  )
-                : Column(
-                    children: <Widget>[
-                      _CategoryPanel(
-                        title: 'Despesas por categoria',
-                        slices: expenseSlices,
-                        emptyMessage: 'Nenhuma despesa neste mês',
-                        linkLabel: 'Ver mais',
-                        onLink: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const TransactionsScreen(
-                              initialType: TransactionType.expense,
+                      const SizedBox(width: gap),
+                      Expanded(
+                        child: _CategoryPanel(
+                          title: 'Despesas por categoria',
+                          slices: expenseSlices,
+                          emptyMessage: 'Nenhuma despesa neste mês',
+                          linkLabel: 'Ver mais',
+                          onLink: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const TransactionsScreen(
+                                initialType: TransactionType.expense,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: gap),
+                    ],
+                  )
+                : Column(
+                    children: <Widget>[
                       _CategoryPanel(
                         title: 'Receitas por categoria',
                         slices: incomeSlices,
@@ -222,6 +208,20 @@ class DesktopPanel extends StatelessWidget {
                           MaterialPageRoute<void>(
                             builder: (_) => const TransactionsScreen(
                               initialType: TransactionType.income,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: gap),
+                      _CategoryPanel(
+                        title: 'Despesas por categoria',
+                        slices: expenseSlices,
+                        emptyMessage: 'Nenhuma despesa neste mês',
+                        linkLabel: 'Ver mais',
+                        onLink: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TransactionsScreen(
+                              initialType: TransactionType.expense,
                             ),
                           ),
                         ),

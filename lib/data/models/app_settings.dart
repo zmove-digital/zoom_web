@@ -16,6 +16,7 @@ class AppSettings {
     this.seedColorHex = '6C5CE7',
     this.accentColorHex = '00B894',
     this.backgroundImagePath,
+    this.profileImagePath,
     this.backgroundOpacity = 0.12,
     this.cardOpacity = 1.0,
     this.fontScale = 1.0,
@@ -69,6 +70,7 @@ class AppSettings {
   int pinAttempts;
   DateTime? pinLockedUntil;
   bool hideBalance;
+  String? profileImagePath;
 
   AppSettings copyWith({
     bool? onboardingDone,
@@ -96,6 +98,7 @@ class AppSettings {
     int? overdueReminderMinute,
     Object? lastBackupAt = _unset,
     bool? pinEnabled,
+    String? profileImagePath,
     String? pin,
     int? pinAttempts,
     Object? pinLockedUntil = _unset,
@@ -111,6 +114,9 @@ class AppSettings {
       backgroundImagePath: backgroundImagePath == _unset
           ? this.backgroundImagePath
           : backgroundImagePath as String?,
+      profileImagePath: profileImagePath == _unset
+          ? this.profileImagePath
+          : profileImagePath,
       backgroundOpacity: backgroundOpacity ?? this.backgroundOpacity,
       cardOpacity: cardOpacity ?? this.cardOpacity,
       fontScale: fontScale ?? this.fontScale,
@@ -153,6 +159,7 @@ class AppSettings {
         'seedColorHex': seedColorHex,
         'accentColorHex': accentColorHex,
         'backgroundImagePath': backgroundImagePath,
+        'profileImagePath': profileImagePath,
         'backgroundOpacity': backgroundOpacity,
         'cardOpacity': cardOpacity,
         'fontScale': fontScale,
@@ -209,6 +216,7 @@ class AppSettings {
             ? null
             : DateTime.parse(json['lastBackupAt'] as String),
         pinEnabled: json['pinEnabled'] as bool? ?? false,
+        profileImagePath: json['profileImagePath'] as String?,
         pin: json['pin'] as String? ?? '',
         pinAttempts: (json['pinAttempts'] as num?)?.toInt() ?? 0,
         pinLockedUntil: json['pinLockedUntil'] == null

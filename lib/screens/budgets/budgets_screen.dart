@@ -168,7 +168,12 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: over
                                 ? theme.colorScheme.error
-                                : theme.colorScheme.outline,
+                                : (limit <= 0
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurfaceVariant),
+                            fontWeight: limit <= 0 && !over
+                                ? FontWeight.w600
+                                : null,
                           ),
                         ),
                       ],

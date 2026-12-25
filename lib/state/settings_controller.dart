@@ -60,6 +60,9 @@ class SettingsController extends ChangeNotifier {
   void setBackgroundImage(String? path) =>
       update((AppSettings s) => s.copyWith(backgroundImagePath: path));
 
+  void setProfileImage(String? path) =>
+      update((AppSettings s) => s.copyWith(profileImagePath: path));
+
   void setBackgroundOpacity(double value) =>
       update((AppSettings s) => s.copyWith(backgroundOpacity: value));
 

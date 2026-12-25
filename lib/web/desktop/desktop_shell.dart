@@ -270,13 +270,19 @@ class _Sidebar extends StatelessWidget {
                 ),
                 if (!compact) ...<Widget>[
                   const SizedBox(width: 12),
-                  Text(
-                    'ZOOM',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: DesktopPalette.text,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                    ),
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        'Z',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: DesktopPalette.text,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.account_balance_outlined, size: 16),
+                    ],
                   ),
                 ],
               ],
@@ -526,12 +532,26 @@ class _TopBar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      name.isEmpty ? 'Conta ZOOM' : name,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: DesktopPalette.text,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        if (settings.settings.profileImagePath != null &&
+                            settings.settings.profileImagePath!.isNotEmpty)
+                          Image.network(
+                            settings.settings.profileImagePath!,
+                            width: 24,
+                            height: 24,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.error, size: 24),
+                          ),
+                        const SizedBox(width: 6),
+                        Text(
+                          name.isEmpty ? 'Conta ZOOM' : name,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: DesktopPalette.text,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
