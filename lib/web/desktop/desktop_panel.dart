@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
-import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../screens/transactions/transactions_screen.dart';
 import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
@@ -228,19 +227,6 @@ class DesktopPanel extends StatelessWidget {
                       ),
                     ],
                   ),
-            const SizedBox(height: 20),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const TransactionEditorScreen(),
-                  ),
-                ),
-                icon: const Icon(Icons.add_circle_outline),
-                label: const Text('Adicionar lançamento'),
-              ),
-            ),
           ],
         );
       },

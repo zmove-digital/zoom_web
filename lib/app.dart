@@ -83,13 +83,13 @@ class _WebLoading extends StatelessWidget {
   const _WebLoading();
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF080911),
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Color(0xFF080911),
     body: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const Text(
+          Text(
             'Z',
             style: TextStyle(
               color: Color(0xFF8B5CF6),
@@ -98,14 +98,14 @@ class _WebLoading extends StatelessWidget {
               letterSpacing: 0.5,
             ),
           ),
-          const SizedBox(height: 20),
-          const SizedBox(
+          SizedBox(height: 20),
+          SizedBox(
             width: 28,
             height: 28,
             child: CircularProgressIndicator(strokeWidth: 2.5),
           ),
-          const SizedBox(height: 16),
-          const Text(
+          SizedBox(height: 16),
+          Text(
             'Carregando ZOOM...',
             style: TextStyle(color: Colors.white70),
           ),

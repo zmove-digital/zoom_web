@@ -321,7 +321,9 @@ class _Sidebar extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onNew,
                 icon: const Icon(Icons.add_rounded, size: 20),
-                label: compact ? const SizedBox.shrink() : const Text('+ Novo'),
+                label: compact
+                    ? const SizedBox.shrink()
+                    : const Text('Novo Lançamento'),
                 style: FilledButton.styleFrom(
                   backgroundColor: DesktopPalette.purple,
                   foregroundColor: Colors.white,
