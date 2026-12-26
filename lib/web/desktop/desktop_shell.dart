@@ -796,7 +796,7 @@ class _HelpScreen extends StatelessWidget {
       ('Onde ficam meus dados?',
           'Todos os lançamentos ficam apenas neste navegador (IndexedDB). Nada é enviado para servidores financeiros.'),
       ('Como faço backup?',
-          'Em Configurações → Backup dos dados → Baixar backup agora. Guarde o arquivo JSON em local seguro.'),
+          'Em Configurações → Backup dos dados → Executar backup agora. Guarde o arquivo JSON em local seguro.'),
       ('Posso usar no celular?',
           'Sim. Baixe o backup neste navegador e restaure no app usando a mesma opção de restauração.'),
       ('Como troco tema e cores?',

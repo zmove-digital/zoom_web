@@ -703,7 +703,7 @@ class _BackupSection extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.upload_file_outlined),
                 title: const Text(
-                  kIsWeb ? 'Baixar backup agora' : 'Enviar backup agora',
+                  kIsWeb ? 'Executar backup agora' : 'Enviar backup agora',
                 ),
                 isThreeLine: true,
                 subtitle: Text(
