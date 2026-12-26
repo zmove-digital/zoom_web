@@ -7,6 +7,7 @@ import '../../data/models/transaction.dart';
 import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/category_icon.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/recurrence_scope_dialog.dart';
 import '../../widgets/section_card.dart';
@@ -410,7 +411,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(c.icon, size: 16, color: c.color),
+                  CategoryIcon(c, size: 16),
                   const SizedBox(width: 6),
                   Text(c.name),
                 ],

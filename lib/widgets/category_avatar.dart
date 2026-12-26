@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 import '../data/models/category.dart';
+import 'category_icon.dart';
 
 class CategoryAvatar extends StatelessWidget {
   const CategoryAvatar({
@@ -23,8 +24,8 @@ class CategoryAvatar extends StatelessWidget {
         color: withOpacity(color, 0.18),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
-      child: Icon(
-        category?.icon ?? Icons.help_outline,
+      child: CategoryIcon(
+        category,
         color: color,
         size: size * 0.52,
       ),

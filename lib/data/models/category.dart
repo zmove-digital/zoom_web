@@ -18,6 +18,7 @@ class Category {
     required this.kind,
     required this.colorHex,
     required this.iconCodePoint,
+    this.sticker = '',
     this.isDefault = false,
   });
 
@@ -26,6 +27,7 @@ class Category {
   CategoryKind kind;
   String colorHex;
   int iconCodePoint;
+  String sticker;
   bool isDefault;
 
   Color get color => colorFromHex(colorHex);
@@ -42,6 +44,7 @@ class Category {
     CategoryKind? kind,
     String? colorHex,
     int? iconCodePoint,
+    String? sticker,
     bool? isDefault,
   }) {
     return Category(
@@ -50,6 +53,7 @@ class Category {
       kind: kind ?? this.kind,
       colorHex: colorHex ?? this.colorHex,
       iconCodePoint: iconCodePoint ?? this.iconCodePoint,
+      sticker: sticker ?? this.sticker,
       isDefault: isDefault ?? this.isDefault,
     );
   }
@@ -60,6 +64,7 @@ class Category {
         'kind': kind.name,
         'colorHex': colorHex,
         'iconCodePoint': iconCodePoint,
+        'sticker': sticker,
         'isDefault': isDefault,
       };
 
@@ -69,6 +74,7 @@ class Category {
         kind: categoryKindFromName(json['kind'] as String? ?? 'both'),
         colorHex: json['colorHex'] as String? ?? '6C5CE7',
         iconCodePoint: (json['iconCodePoint'] as num?)?.toInt() ?? 0xe59c,
+        sticker: json['sticker'] as String? ?? '',
         isDefault: json['isDefault'] as bool? ?? false,
       );
 }

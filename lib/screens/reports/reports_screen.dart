@@ -13,6 +13,7 @@ import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
 import 'report_category_selection.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/category_icon.dart';
 import '../../widgets/section_card.dart';
 
 enum _Period { month, last30, year, all, custom }
@@ -768,11 +769,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               .whereType<Category>()
                               .map(
                                 (Category c) => Chip(
-                                  avatar: Icon(
-                                    c.icon,
-                                    size: 16,
-                                    color: c.color,
-                                  ),
+                                  avatar: CategoryIcon(c, size: 16),
                                   label: Text(c.name),
                                   onDeleted:
                                       () => setState(
@@ -980,7 +977,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                         );
                                       });
                                     },
-                                    secondary: Icon(c.icon, color: c.color),
+                                    secondary: CategoryIcon(c),
                                     title: Text(c.name),
                                   ),
                                 ),

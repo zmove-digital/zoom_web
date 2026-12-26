@@ -51,39 +51,113 @@ const Map<String, String> kCurrencySymbols = <String, String>{
   'JPY': '¥',
 };
 
+/// Ícones sugeridos ao criar ou editar uma categoria.
 const List<int> kCategoryIconChoices = <int>[
-  0xe59c,
-  0xe7fd,
-  0xe8a1,
-  0xe56b,
-  0xe531,
-  0xe54c,
-  0xe1d5,
-  0xe571,
-  0xe7f4,
-  0xe1b1,
-  0xe8f7,
-  0xe3b0,
-  0xe0b0,
-  0xe6c3,
-  0xe30a,
-  0xe4bd,
-  0xe7e9,
-  0xe88a,
-  0xe37c,
-  0xf05a2,
-  0xe6e7,
-  0xe5c6,
-  0xe13d,
-  0xe2f2,
-  0xe0b2,
-  0xe553,
-  0xe4a1,
-  0xe394,
-  0xe396,
-  0xe318,
-  0xe532,
-  0xe59a,
+  0xe318, // casa
+  0xe59c, // supermercado
+  0xe532, // restaurante
+  0xe59a, // compras
+  0xe15d, // roupas
+  0xe1d5, // transporte
+  0xe1d7, // carro
+  0xe394, // combustível
+  0xe13d, // oficina
+  0xe0b2, // dinheiro
+  0xe553, // cofrinho
+  0xe041, // carteira
+  0xe4a1, // pets
+  0xe396, // saúde
+  0xe37c, // luz
+  0xf05a2, // água
+  0xe5c6, // telefone
+  0xe6e7, // internet
+  0xe40d, // cinema
+  0xe5e8, // jogos
+  0xe559, // estudos
+  0xe297, // viagem
+  0xe120, // festas
+  0xe28d, // academia
+  0xe6f2, // trabalho
+  0xe13e, // presentes
+  0xe0ef, // livros
+  0xe2f2, // manutenção
+  0xe167, // limpeza
+  0xe6c6, // doações
+  0xe148, // outros
+];
+
+const Map<int, String> kCategoryIconLabels = <int, String>{
+  0xe318: 'Casa',
+  0xe59c: 'Supermercado',
+  0xe532: 'Restaurante',
+  0xe59a: 'Compras',
+  0xe15d: 'Roupas',
+  0xe1d5: 'Transporte',
+  0xe1d7: 'Carro',
+  0xe394: 'Combustível',
+  0xe13d: 'Oficina',
+  0xe0b2: 'Dinheiro',
+  0xe553: 'Cofrinho',
+  0xe041: 'Carteira',
+  0xe4a1: 'Pets',
+  0xe396: 'Saúde',
+  0xe37c: 'Luz',
+  0xf05a2: 'Água',
+  0xe5c6: 'Telefone',
+  0xe6e7: 'Internet',
+  0xe40d: 'Cinema',
+  0xe5e8: 'Jogos',
+  0xe559: 'Estudos',
+  0xe297: 'Viagem',
+  0xe120: 'Festas',
+  0xe28d: 'Academia',
+  0xe6f2: 'Trabalho',
+  0xe13e: 'Presentes',
+  0xe0ef: 'Livros',
+  0xe2f2: 'Manutenção',
+  0xe167: 'Limpeza',
+  0xe6c6: 'Doações',
+  0xe148: 'Outros',
+};
+
+/// Figurinhas (emojis) sugeridas para personalizar uma categoria.
+const List<String> kCategoryStickers = <String>[
+  '🛒',
+  '🍔',
+  '🍕',
+  '☕',
+  '🏠',
+  '🚗',
+  '🚌',
+  '⛽',
+  '🔧',
+  '💊',
+  '🏥',
+  '💡',
+  '💧',
+  '📱',
+  '📶',
+  '🐶',
+  '🐱',
+  '👕',
+  '🛍️',
+  '🎬',
+  '🎮',
+  '📚',
+  '✈️',
+  '🎂',
+  '🏋️',
+  '💼',
+  '🎁',
+  '💰',
+  '💵',
+  '🏦',
+  '🎵',
+  '⚽',
+  '🌱',
+  '🧹',
+  '❤️',
+  '✨',
 ];
 
 const Map<int, IconData> kIconsByCodePoint = <int, IconData>{
@@ -126,6 +200,21 @@ const Map<int, IconData> kIconsByCodePoint = <int, IconData>{
   0xe318: IconData(0xe318, fontFamily: 'MaterialIcons'),
   0xe532: IconData(0xe532, fontFamily: 'MaterialIcons'),
   0xe59a: IconData(0xe59a, fontFamily: 'MaterialIcons'),
+  0xe15d: IconData(0xe15d, fontFamily: 'MaterialIcons'),
+  0xe1d7: IconData(0xe1d7, fontFamily: 'MaterialIcons'),
+  0xe041: IconData(0xe041, fontFamily: 'MaterialIcons'),
+  0xe40d: IconData(0xe40d, fontFamily: 'MaterialIcons'),
+  0xe5e8: IconData(0xe5e8, fontFamily: 'MaterialIcons'),
+  0xe559: IconData(0xe559, fontFamily: 'MaterialIcons'),
+  0xe297: IconData(0xe297, fontFamily: 'MaterialIcons'),
+  0xe120: IconData(0xe120, fontFamily: 'MaterialIcons'),
+  0xe28d: IconData(0xe28d, fontFamily: 'MaterialIcons'),
+  0xe6f2: IconData(0xe6f2, fontFamily: 'MaterialIcons'),
+  0xe13e: IconData(0xe13e, fontFamily: 'MaterialIcons'),
+  0xe0ef: IconData(0xe0ef, fontFamily: 'MaterialIcons'),
+  0xe167: IconData(0xe167, fontFamily: 'MaterialIcons'),
+  0xe6c6: IconData(0xe6c6, fontFamily: 'MaterialIcons'),
+  0xe148: IconData(0xe148, fontFamily: 'MaterialIcons'),
 };
 
 const List<String> kPaletteHex = <String>[

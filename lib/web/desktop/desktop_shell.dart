@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../screens/accounts/accounts_screen.dart';
 import '../../screens/agenda/agenda_screen.dart';
 import '../../screens/budgets/budgets_screen.dart';
+import '../../screens/categories/categories_screen.dart';
 import '../../screens/goals/goals_screen.dart';
 import '../../screens/reminders/reminders_screen.dart';
 import '../../screens/reports/reports_screen.dart';
@@ -63,6 +64,12 @@ class _DesktopShellState extends State<DesktopShell> {
       Icons.list_alt_outlined,
       Icons.list_alt_rounded,
       (_, __) => const TransactionsScreen(),
+    ),
+    _DesktopNav(
+      'Categorias',
+      Icons.category_outlined,
+      Icons.category_rounded,
+      (_, __) => const CategoriesScreen(),
     ),
     _DesktopNav(
       'Orçamento',
@@ -210,23 +217,23 @@ class _DesktopShellState extends State<DesktopShell> {
     );
   }
 
-  static int _mobileIndex(int desktopIndex) => switch (desktopIndex) {
-    0 => 0,
-    2 => 1,
-    4 => 2,
-    6 => 3,
-    8 => 4,
-    _ => 0,
-  };
+  static const List<String> _mobileLabels = <String>[
+    'Painel Central',
+    'Transações',
+    'Relatórios',
+    'Diário',
+    'Configurações',
+  ];
 
-  static int _mobileToDesktop(int mobileIndex) => switch (mobileIndex) {
-    0 => 0,
-    1 => 2,
-    2 => 4,
-    3 => 6,
-    4 => 8,
-    _ => 0,
-  };
+  static int _mobileIndex(int desktopIndex) {
+    final int i = _mobileLabels.indexOf(_items[desktopIndex].label);
+    return i < 0 ? 0 : i;
+  }
+
+  static int _mobileToDesktop(int mobileIndex) {
+    final String label = _mobileLabels[mobileIndex];
+    return _items.indexWhere((_DesktopNav item) => item.label == label);
+  }
 }
 
 class _Sidebar extends StatelessWidget {

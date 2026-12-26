@@ -17,32 +17,50 @@ class CategoriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final FinanceController finance = context.watch<FinanceController>();
     final ThemeData theme = Theme.of(context);
+    final bool wide = MediaQuery.sizeOf(context).width >= 620;
 
     final List<Category> income =
         finance.categories.where((Category c) => c.supportsIncome).toList();
     final List<Category> expense =
         finance.categories.where((Category c) => c.supportsExpense).toList();
 
+    final Widget newButton = FilledButton.icon(
+      onPressed: () => _openEditor(context, null),
+      icon: const Icon(Icons.add),
+      label: const Text('Nova categoria'),
+    );
+
     return AppScaffold(
       title: 'Categorias',
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEditor(context, null),
-        icon: const Icon(Icons.add),
-        label: const Text('Nova'),
-      ),
+      actions: wide
+          ? <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: newButton,
+              ),
+            ]
+          : null,
+      floatingActionButton: wide
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openEditor(context, null),
+              icon: const Icon(Icons.add),
+              label: const Text('Nova'),
+            ),
       body: finance.categories.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.category_outlined,
               title: 'Sem categorias',
-              message: 'Crie categorias para organizar seus lançamentos.',
+              message: 'Crie categorias de despesa, receita ou ambas para organizar seus lançamentos.',
+              action: newButton,
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
               children: <Widget>[
                 if (income.isNotEmpty)
-                  _group(context, theme, 'Entradas', income),
+                  _group(context, theme, 'Receitas', income),
                 if (expense.isNotEmpty)
-                  _group(context, theme, 'Saídas', expense),
+                  _group(context, theme, 'Despesas', expense),
               ],
             ),
     );
@@ -85,15 +103,28 @@ class CategoriesScreen extends StatelessWidget {
   String _kindLabel(CategoryKind kind) {
     switch (kind) {
       case CategoryKind.income:
-        return 'Somente entradas';
+        return 'Somente receitas';
       case CategoryKind.expense:
-        return 'Somente saídas';
+        return 'Somente despesas';
       case CategoryKind.both:
-        return 'Entradas e saídas';
+        return 'Receitas e despesas';
     }
   }
 
   void _openEditor(BuildContext context, Category? category) {
+    final bool dialog = MediaQuery.sizeOf(context).width >= 620;
+    if (dialog) {
+      showDialog<void>(
+        context: context,
+        builder: (_) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: _CategoryEditor(category: category, dialog: true),
+          ),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -102,15 +133,16 @@ class CategoriesScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _CategoryEditor(category: category),
+      builder: (_) => _CategoryEditor(category: category, dialog: false),
     );
   }
 }
 
 class _CategoryEditor extends StatefulWidget {
-  const _CategoryEditor({this.category});
+  const _CategoryEditor({this.category, required this.dialog});
 
   final Category? category;
+  final bool dialog;
 
   @override
   State<_CategoryEditor> createState() => _CategoryEditorState();
@@ -121,6 +153,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   late CategoryKind _kind;
   late int _icon;
   late String _colorHex;
+  late String _sticker;
 
   @override
   void initState() {
@@ -130,6 +163,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     _kind = c?.kind ?? CategoryKind.expense;
     _icon = c?.iconCodePoint ?? kCategoryIconChoices.first;
     _colorHex = c?.colorHex ?? kPaletteHex.first;
+    _sticker = c?.sticker ?? '';
   }
 
   @override
@@ -155,6 +189,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           kind: _kind,
           colorHex: _colorHex,
           iconCodePoint: _icon,
+          sticker: _sticker,
         ),
       );
     } else {
@@ -164,6 +199,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           kind: _kind,
           colorHex: _colorHex,
           iconCodePoint: _icon,
+          sticker: _sticker,
         ),
       );
     }
@@ -190,46 +226,69 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final Color accent = colorFromHex(_colorHex);
     return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      padding: EdgeInsets.fromLTRB(
+        22,
+        widget.dialog ? 24 : 16,
+        22,
+        MediaQuery.of(context).viewInsets.bottom + 22,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
+            if (!widget.dialog) ...<Widget>[
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outline.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              widget.category == null ? 'Nova categoria' : 'Editar categoria',
-              style: theme.textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              const SizedBox(height: 18),
+            ],
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    widget.category == null
+                        ? 'Nova categoria'
+                        : 'Editar categoria',
+                    style: theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                if (widget.dialog)
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                    tooltip: 'Fechar',
+                  ),
+              ],
             ),
             const SizedBox(height: 16),
             Row(
               children: <Widget>[
                 Container(
-                  width: 54,
-                  height: 54,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
-                    color: colorFromHex(_colorHex).withValues(alpha: 0.18),
+                    color: accent.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(kIconsByCodePoint[_icon] ?? Icons.help_outline,
-                      color: colorFromHex(_colorHex)),
+                  alignment: Alignment.center,
+                  child: _sticker.isEmpty
+                      ? Icon(
+                          kIconsByCodePoint[_icon] ?? Icons.help_outline,
+                          color: accent,
+                          size: 28,
+                        )
+                      : Text(_sticker, style: const TextStyle(fontSize: 28)),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -247,15 +306,99 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             SegmentedButton<CategoryKind>(
               segments: const <ButtonSegment<CategoryKind>>[
                 ButtonSegment<CategoryKind>(
-                    value: CategoryKind.expense, label: Text('Saída')),
+                    value: CategoryKind.expense, label: Text('Despesa')),
                 ButtonSegment<CategoryKind>(
-                    value: CategoryKind.income, label: Text('Entrada')),
+                    value: CategoryKind.income, label: Text('Receita')),
                 ButtonSegment<CategoryKind>(
                     value: CategoryKind.both, label: Text('Ambas')),
               ],
               selected: <CategoryKind>{_kind},
               onSelectionChanged: (Set<CategoryKind> v) =>
                   setState(() => _kind = v.first),
+            ),
+            const SizedBox(height: 18),
+            Text('Figurinha', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              'Escolha uma figurinha para identificar a categoria. Toque na selecionada para voltar ao ícone.',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.outline),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: kCategoryStickers.map((String emoji) {
+                final bool selected = emoji == _sticker;
+                return Tooltip(
+                  message: selected ? 'Remover figurinha' : 'Figurinha $emoji',
+                  child: GestureDetector(
+                    onTap: () => setState(
+                      () => _sticker = selected ? '' : emoji,
+                    ),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? accent.withValues(alpha: 0.2)
+                            : theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                        border: selected
+                            ? Border.all(color: accent, width: 2)
+                            : null,
+                      ),
+                      child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 18),
+            Text('Ícone', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              'Escolha um ícone (usado quando não há figurinha selecionada).',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.outline),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: kCategoryIconChoices.map((int code) {
+                final bool selected = code == _icon && _sticker.isEmpty;
+                return Tooltip(
+                  message: kCategoryIconLabels[code] ?? 'Ícone',
+                  child: GestureDetector(
+                    onTap: () => setState(() {
+                      _icon = code;
+                      _sticker = '';
+                    }),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? accent.withValues(alpha: 0.2)
+                            : theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                        border: selected
+                            ? Border.all(color: accent, width: 2)
+                            : null,
+                      ),
+                      child: Icon(
+                        kIconsByCodePoint[code] ?? Icons.help_outline,
+                        color: selected
+                            ? accent
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
             const SizedBox(height: 18),
             Text('Cor', style: theme.textTheme.titleSmall),
@@ -288,47 +431,16 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 18),
-            Text('Ícone', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: kCategoryIconChoices.map((int code) {
-                final bool selected = code == _icon;
-                return GestureDetector(
-                  onTap: () => setState(() => _icon = code),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? colorFromHex(_colorHex).withValues(alpha: 0.2)
-                          : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                      border: selected
-                          ? Border.all(color: colorFromHex(_colorHex), width: 2)
-                          : null,
-                    ),
-                    child: Icon(
-                      kIconsByCodePoint[code] ?? Icons.help_outline,
-                      color: selected
-                          ? colorFromHex(_colorHex)
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
             const SizedBox(height: 24),
             Row(
               children: <Widget>[
-                if (widget.category != null)
+                if (widget.category != null) ...<Widget>[
                   IconButton.filledTonal(
                     onPressed: _delete,
                     icon: const Icon(Icons.delete_outline),
                   ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: FilledButton(
                     onPressed: _save,
@@ -337,7 +449,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),

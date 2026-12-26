@@ -10,6 +10,7 @@ import '../../data/models/transaction.dart';
 import '../../services/sound_service.dart';
 import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../widgets/category_icon.dart';
 import '../../widgets/recurrence_scope_dialog.dart';
 
 class TransactionEditorScreen extends StatefulWidget {
@@ -485,7 +486,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
                           value: c.id,
                           child: Row(
                             children: <Widget>[
-                              Icon(c.icon, size: 18, color: c.color),
+                              CategoryIcon(c, size: 18),
                               const SizedBox(width: 8),
                               Text(c.name),
                             ],
