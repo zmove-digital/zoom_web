@@ -352,8 +352,7 @@ class _AppearanceSection extends StatelessWidget {
                   if (path != null) settings.setProfileImage(path);
                 },
               ),
-              if (settings.settings.profileImagePath != null && 
-                  settings.settings.profileImagePath!.isNotEmpty) ...<Widget>[
+              if (bg != null && bg.isNotEmpty) ...<Widget>[
                 const Divider(height: 1),
                 _sliderTile(
                   context,

@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'dart:convert';
 import '../../widgets/gradient_background.dart';
-import '../../state/settings_controller.dart';
 import '../agenda/agenda_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../reports/reports_screen.dart';
@@ -135,7 +132,6 @@ class _DesktopRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
-    final SettingsController settings = Provider.of<SettingsController>(context, listen: false);
     return SizedBox(
       width: 240,
       child: DecoratedBox(
@@ -162,38 +158,23 @@ class _DesktopRail extends StatelessWidget {
                         color: colors.primary.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(
-                        Icons.savings_rounded,
-                        color: colors.primary,
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Z',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Row(
-                      children: <Widget>[
-                        if (settings.settings.profileImagePath != null &&
-                            settings.settings.profileImagePath!.isNotEmpty)
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundImage: settings.settings.profileImagePath!.startsWith('data:')
-                                ? MemoryImage(
-                                    base64Decode(
-                                      settings.settings.profileImagePath!.split(',').last,
-                                    ),
-                                  )
-                                : null,
-                            child: settings.settings.profileImagePath!.startsWith('data:')
-                                ? null
-                                : Icon(Icons.account_balance_outlined, size: 18),
-                          ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Z',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'ZOOM',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
                     ),
                   ],
                 ),

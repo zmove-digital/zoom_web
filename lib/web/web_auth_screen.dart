@@ -93,10 +93,13 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                         'assets/branding/logo.png',
                         height: 72,
                         errorBuilder:
-                            (_, __, ___) => Icon(
-                              Icons.savings_rounded,
-                              size: 64,
-                              color: colors.primary,
+                            (_, __, ___) => Text(
+                              'Z',
+                              style: TextStyle(
+                                fontSize: 56,
+                                fontWeight: FontWeight.w900,
+                                color: colors.primary,
+                              ),
                             ),
                       ),
                       const SizedBox(height: 16),

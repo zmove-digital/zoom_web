@@ -15,6 +15,7 @@ import 'web/desktop/desktop_shell.dart';
 import 'web/web_auth_screen.dart';
 import 'web/web_entitlement_controller.dart';
 import 'web/web_paywall_screen.dart';
+import 'web/web_reminder_watcher.dart';
 
 class ZoomApp extends StatelessWidget {
   const ZoomApp({super.key});
@@ -71,7 +72,9 @@ class _Root extends StatelessWidget {
     if (settings.settings.pinEnabled && settings.settings.pin.isNotEmpty) {
       return const LockScreen();
     }
-    if (kIsWeb) return const DesktopShell();
+    if (kIsWeb) {
+      return const WebReminderWatcher(child: DesktopShell());
+    }
     return const AppShell();
   }
 }
@@ -80,21 +83,24 @@ class _WebLoading extends StatelessWidget {
   const _WebLoading();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    backgroundColor: Color(0xFF080911),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF080911),
     body: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.savings_rounded, size: 64, color: Colors.deepPurpleAccent),
-          SizedBox(height: 20),
-          SizedBox(
+          Image.asset('assets/branding/logo.png', height: 72),
+          const SizedBox(height: 20),
+          const SizedBox(
             width: 28,
             height: 28,
             child: CircularProgressIndicator(strokeWidth: 2.5),
           ),
-          SizedBox(height: 16),
-          Text('Carregando ZOOM...', style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 16),
+          const Text(
+            'Carregando ZOOM...',
+            style: TextStyle(color: Colors.white70),
+          ),
         ],
       ),
     ),

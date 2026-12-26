@@ -157,23 +157,39 @@ class _ReminderEditorState extends State<_ReminderEditor> {
     super.dispose();
   }
 
-  Future<void> _pickDateTime() async {
+  Future<void> _pickDate() async {
     final DateTime? date = await showDatePicker(
       context: context,
       initialDate: _dateTime,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (date == null) return;
-    if (!mounted) return;
+    if (date == null || !mounted) return;
+    setState(() {
+      _dateTime = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        _dateTime.hour,
+        _dateTime.minute,
+      );
+    });
+  }
+
+  Future<void> _pickTime() async {
     final TimeOfDay? time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_dateTime),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
       _dateTime = DateTime(
-          date.year, date.month, date.day, time.hour, time.minute);
+        _dateTime.year,
+        _dateTime.month,
+        _dateTime.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -278,17 +294,40 @@ class _ReminderEditorState extends State<_ReminderEditor> {
               decoration: const InputDecoration(labelText: 'Mensagem'),
             ),
             const SizedBox(height: 14),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.3)),
-              ),
-              leading: const Icon(Icons.schedule),
-              title: const Text('Data e hora'),
-              subtitle: Text(DateHelpers.dateTime.format(_dateTime)),
-              onTap: _pickDateTime,
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                          color:
+                              theme.colorScheme.outline.withValues(alpha: 0.3)),
+                    ),
+                    leading: const Icon(Icons.calendar_today_outlined),
+                    title: const Text('Data'),
+                    subtitle: Text(DateHelpers.full.format(_dateTime)),
+                    onTap: _pickDate,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                          color:
+                              theme.colorScheme.outline.withValues(alpha: 0.3)),
+                    ),
+                    leading: const Icon(Icons.schedule),
+                    title: const Text('Horário'),
+                    subtitle: Text(DateHelpers.time.format(_dateTime)),
+                    onTap: _pickTime,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<ReminderRepeat>(

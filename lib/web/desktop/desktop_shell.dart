@@ -5,11 +5,14 @@ import '../../screens/accounts/accounts_screen.dart';
 import '../../screens/agenda/agenda_screen.dart';
 import '../../screens/budgets/budgets_screen.dart';
 import '../../screens/goals/goals_screen.dart';
+import '../../screens/reminders/reminders_screen.dart';
 import '../../screens/reports/reports_screen.dart';
 import '../../screens/settings/settings_screen.dart';
 import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../screens/transactions/transactions_screen.dart';
+import '../../services/media_service.dart';
 import '../../state/settings_controller.dart';
+import '../../widgets/profile_avatar.dart';
 import '../web_entitlement_controller.dart';
 import 'desktop_panel.dart';
 import 'desktop_theme.dart';
@@ -62,7 +65,7 @@ class _DesktopShellState extends State<DesktopShell> {
       (_, __) => const TransactionsScreen(),
     ),
     _DesktopNav(
-      'Planejamento',
+      'Orçamento',
       Icons.pie_chart_outline_rounded,
       Icons.pie_chart_rounded,
       (_, __) => const BudgetsScreen(),
@@ -74,7 +77,7 @@ class _DesktopShellState extends State<DesktopShell> {
       (_, __) => const ReportsScreen(),
     ),
     _DesktopNav(
-      'Planejamentos',
+      'Metas',
       Icons.flag_outlined,
       Icons.flag_rounded,
       (_, __) => const GoalsScreen(),
@@ -84,6 +87,12 @@ class _DesktopShellState extends State<DesktopShell> {
       Icons.edit_note_outlined,
       Icons.edit_note_rounded,
       (_, __) => const AgendaScreen(),
+    ),
+    _DesktopNav(
+      'Lembretes',
+      Icons.alarm_outlined,
+      Icons.alarm_rounded,
+      (_, __) => const RemindersScreen(),
     ),
     _DesktopNav(
       'Configurações',
@@ -206,7 +215,7 @@ class _DesktopShellState extends State<DesktopShell> {
     2 => 1,
     4 => 2,
     6 => 3,
-    7 => 4,
+    8 => 4,
     _ => 0,
   };
 
@@ -215,7 +224,7 @@ class _DesktopShellState extends State<DesktopShell> {
     1 => 2,
     2 => 4,
     3 => 6,
-    4 => 7,
+    4 => 8,
     _ => 0,
   };
 }
@@ -251,42 +260,68 @@ class _Sidebar extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: EdgeInsets.fromLTRB(compact ? 0 : 20, 22, compact ? 0 : 20, 16),
-            child: Row(
-              mainAxisAlignment:
-                  compact ? MainAxisAlignment.center : MainAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: DesktopPalette.purple.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.savings_rounded,
-                    color: DesktopPalette.purple,
-                    size: 24,
-                  ),
-                ),
-                if (!compact) ...<Widget>[
-                  const SizedBox(width: 12),
-                  Row(
+            child: compact
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: DesktopPalette.purple.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Z',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: DesktopPalette.purple,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        'Z',
+                        'ZOOM',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: DesktopPalette.text,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: <Widget>[
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: DesktopPalette.purple.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Z',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: DesktopPalette.purple,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'ZOOM',
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: DesktopPalette.text,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
+                          letterSpacing: 0.8,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.account_balance_outlined, size: 16),
                     ],
                   ),
-                ],
-              ],
-            ),
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18),
@@ -508,20 +543,32 @@ class _TopBar extends StatelessWidget {
           ),
           const Spacer(),
           PopupMenuButton<String>(
-            tooltip: 'Conta',
+            tooltip: settings.settings.profileImagePath != null &&
+                    settings.settings.profileImagePath!.isNotEmpty
+                ? 'Foto de perfil enviada (PNG, JPG, WEBP) • Clique para trocar'
+                : 'Clique para enviar uma foto de perfil (PNG, JPG, WEBP)',
             offset: const Offset(0, 48),
             color: DesktopPalette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
               side: const BorderSide(color: DesktopPalette.border),
             ),
-            onSelected: (String value) {
+            onSelected: (String value) async {
               if (value == 'settings') {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const SettingsScreen(),
                   ),
                 );
+              } else if (value == 'uploadPhoto') {
+                final String? path = await context
+                    .read<MediaService>()
+                    .pickImage();
+                if (path != null && context.mounted) {
+                  context.read<SettingsController>().setProfileImage(path);
+                }
+              } else if (value == 'removePhoto') {
+                settings.setProfileImage(null);
               } else if (value == 'signout') {
                 web.signOut();
               }
@@ -534,16 +581,15 @@ class _TopBar extends StatelessWidget {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        if (settings.settings.profileImagePath != null &&
-                            settings.settings.profileImagePath!.isNotEmpty)
-                          Image.network(
-                            settings.settings.profileImagePath!,
-                            width: 24,
-                            height: 24,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.error, size: 24),
-                          ),
-                        const SizedBox(width: 6),
+                        ProfileAvatar(
+                          name: name,
+                          imagePath: settings.settings.profileImagePath,
+                          radius: 14,
+                          backgroundColor:
+                              DesktopPalette.purple.withValues(alpha: 0.2),
+                          foregroundColor: DesktopPalette.purple,
+                        ),
+                        const SizedBox(width: 8),
                         Text(
                           name.isEmpty ? 'Conta ZOOM' : name,
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -566,6 +612,29 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'uploadPhoto',
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.upload_outlined,
+                      color: DesktopPalette.purple, size: 20),
+                  title: Text('Enviar / trocar foto'),
+                  subtitle: Text('PNG, JPG ou WEBP (imagem quadrada)'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              if (settings.settings.profileImagePath != null &&
+                  settings.settings.profileImagePath!.isNotEmpty)
+                const PopupMenuItem<String>(
+                  value: 'removePhoto',
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(Icons.person_off_outlined,
+                        color: DesktopPalette.muted, size: 20),
+                    title: Text('Remover foto'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
               const PopupMenuItem<String>(
                 value: 'settings',
                 child: ListTile(
@@ -591,16 +660,12 @@ class _TopBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                CircleAvatar(
+                ProfileAvatar(
+                  name: name,
+                  imagePath: settings.settings.profileImagePath,
                   radius: 18,
                   backgroundColor: DesktopPalette.purple.withValues(alpha: 0.2),
-                  child: Text(
-                    (name.isEmpty ? 'Z' : name.substring(0, 1)).toUpperCase(),
-                    style: const TextStyle(
-                      color: DesktopPalette.purple,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  foregroundColor: DesktopPalette.purple,
                 ),
                 if (MediaQuery.sizeOf(context).width >= 900) ...<Widget>[
                   const SizedBox(width: 8),
@@ -663,12 +728,34 @@ class _DrawerMenu extends StatelessWidget {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.all(20),
-              child: Text(
-                'ZOOM',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: DesktopPalette.text,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: DesktopPalette.purple.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Z',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: DesktopPalette.purple,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'ZOOM',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: DesktopPalette.text,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
