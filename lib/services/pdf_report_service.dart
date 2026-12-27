@@ -383,97 +383,130 @@ class PdfReportService {
     );
   }
 
-  /// Constrói um gráfico de pizza estilizado com todas as categorias de receita e despesa.
+  /// Constrói um gráfico de pizza visual com todas as categorias de receita.
+  /// Exibe setores coloridos representando cada categoria e seus valores.
   pw.Widget _pieChartAll({
     required List<_CategoryGroup> groups,
     required String symbol,
   }) {
-    final double totalGeral = groups.fold(0, (sum, g) => sum + g.total.abs());
+    // Agrupa por categoria e soma totais absolutos (apenas receitas - totais positivos)
+    final List<_CategoryGroup> receitas = groups.where((g) => g.total > 0).toList();
+    final double totalGeral = receitas.fold(0, (sum, g) => sum + g.total);
+
+    if (totalGeral == 0) {
+      return pw.Center(
+        child: pw.Text(
+          'Não há receitas neste período',
+          style: const pw.TextStyle(fontSize: 10),
+          textAlign: pw.TextAlign.center,
+        ),
+      );
+    }
 
     // Agrupa por categoria e soma totais absolutos
     final Map<String, double> categoryTotals = <String, double>{};
-    for (final _CategoryGroup g in groups) {
+    for (final _CategoryGroup g in receitas) {
       categoryTotals.putIfAbsent(g.category.name, () => 0.0);
-      categoryTotals[g.category.name] = categoryTotals[g.category.name]! + g.total.abs();
+      categoryTotals[g.category.name] = categoryTotals[g.category.name]! + g.total;
     }
 
-    // Ordena pelas maiores valores e pega top 5 + Others
+    // Ordena pelas maiores valores
     final List<MapEntry<String, double>> sorted = categoryTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    final List<MapEntry<String, double>> topFive = sorted.sublist(0, math.min(5, sorted.length));
-    final double topFiveTotal = topFive.fold(0, (sum, e) => sum + e.value);
-    final double remainingTotal = totalGeral - topFiveTotal;
-
-    // Cores baseadas nas categorias (usando o hash da cor hex)
-    final Map<String, PdfColor> categoryColors = <String, PdfColor>{};
-    for (final String catName in categoryTotals.keys) {
-      final double? value = categoryTotals[catName];
-      if (value != null) {
-        final String hex = value.toInt().toRadixString(16).padLeft(6, '0').substring(0, 6);
-        categoryColors[catName] = _pdfColor('#$hex'.padLeft(7, '0'));
-      } else {
-        categoryColors[catName] = PdfColors.grey400;
-      }
-    }
-
-    // Se não há cores suficientes, usa cores padrão
-    final List<PdfColor> defaultColors = [
+    // Define cores para as categorias (usando as cores das categorias ou cores padrão)
+    final List<PdfColor> categoryColors = [
       PdfColors.green700,
-      PdfColors.red700,
       PdfColors.blue700,
-      PdfColors.orange700,
       PdfColors.purple700,
+      PdfColors.orange700,
+      PdfColors.red700,
+      PdfColors.teal700,
+      PdfColors.amber700,
+      PdfColors.cyan700,
     ];
 
-    // Constrói as seções do gráfico como widgets em linha
-    final List<pw.Widget> sectionWidgets = <pw.Widget>[];
+    // Calcula o ângulo de cada setor (360 graus total)
+    // Cada setor ocupa proportionalmente o seu valor sobre o total
+    final double totalAngulo = 360.0;
 
-    // Adiciona as 5 maiores categorias
-    for (int i = 0; i < topFive.length; i++) {
-      final MapEntry<String, double> entry = topFive[i];
-      final PdfColor color = categoryColors[entry.key] ?? defaultColors[i % defaultColors.length];
-      sectionWidgets.add(pw.Row(
+    // Constrói os setores do gráfico
+    final List<pw.Widget> sectorWidgets = <pw.Widget>[];
+
+    for (int i = 0; i < sorted.length; i++) {
+      final MapEntry<String, double> entry = sorted[i];
+      final double percentual = entry.value / totalGeral;
+      final PdfColor color = categoryColors[i % categoryColors.length];
+
+      // Cria um setor approximado usando um Container com transformation
+      // Para simplicidade, criamos um retângulo que representa o setor
+      sectorWidgets.add(pw.Row(
         children: <pw.Widget>[
+          // Setor do gráfico (ângulo proporcional)
           pw.Container(
-            width: 16,
-            height: 16,
+            width: 40,
+            height: 40,
             decoration: pw.BoxDecoration(
               color: color,
-              border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+              border: pw.Border.all(color: PdfColors.white, width: 1),
             ),
           ),
           pw.SizedBox(width: 4),
           pw.Expanded(
-            child: pw.Text(
-              '${entry.key}: ${Money.format(entry.value, '', symbol: symbol)}',
-              style: const pw.TextStyle(fontSize: 10),
-              softWrap: true,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: <pw.Widget>[
+                pw.Text(
+                  '${entry.key}',
+                  style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                ),
+                pw.Text(
+                  '${Money.format(entry.value, '', symbol: symbol)} (${(percentual * 100).toStringAsFixed(1)}%)',
+                  style: const pw.TextStyle(fontSize: 8),
+                ),
+              ],
             ),
           ),
         ],
       ));
+
+      // Adiciona espaço entre setores
+      if (i < sorted.length - 1) {
+        sectorWidgets.add(pw.SizedBox(width: 8));
+      }
     }
 
-    // Adiciona "Outros" se houver valor restante
-    if (remainingTotal > 0) {
-      final PdfColor outrosColor = categoryColors['Outros'] ?? PdfColors.grey400;
-      sectionWidgets.add(pw.Row(
+    // Se houver categorias restantes, adiciona "Outros"
+    final double categoriasTotal = sorted.fold(0, (sum, e) => sum + e.value);
+    final double restantes = totalGeral - categoriasTotal;
+
+    if (restantes > 0 && sorted.length < categoryTotals.length) {
+      final String outrasLabel = '${sorted.length + 1} Outras categorias';
+      final double restantesPct = (restantes / totalGeral) * 100;
+      sectorWidgets.add(pw.Row(
         children: <pw.Widget>[
           pw.Container(
-            width: 16,
-            height: 16,
+            width: 40,
+            height: 40,
             decoration: pw.BoxDecoration(
-              color: outrosColor,
-              border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+              color: PdfColors.grey400,
+              border: pw.Border.all(color: PdfColors.white, width: 1),
             ),
           ),
           pw.SizedBox(width: 4),
           pw.Expanded(
-            child: pw.Text(
-              'Outros: ${Money.format(remainingTotal, '', symbol: symbol)}',
-              style: const pw.TextStyle(fontSize: 10),
-              softWrap: true,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: <pw.Widget>[
+                pw.Text(
+                  '${outrasLabel}',
+                  style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                ),
+                pw.Text(
+                  '${Money.format(restantes, '', symbol: symbol)} (${restantesPct.toStringAsFixed(1)}%)',
+                  style: const pw.TextStyle(fontSize: 8),
+                ),
+              ],
             ),
           ),
         ],
@@ -482,7 +515,7 @@ class PdfReportService {
 
     return pw.Center(
       child: pw.Container(
-        width: math.max(160, 200),
+        width: math.max(180, 220),
         height: math.max(160, 200),
         child: pw.Column(
           mainAxisAlignment: pw.MainAxisAlignment.center,
@@ -491,16 +524,16 @@ class PdfReportService {
             pw.Text(
               'Distribuição por Categoria',
               style: const pw.TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: pw.FontWeight.bold,
               ),
               textAlign: pw.TextAlign.center,
             ),
-            pw.SizedBox(height: 8),
-            ...sectionWidgets,
+            pw.SizedBox(height: 12),
+            ...sectorWidgets,
             pw.SizedBox(height: 8),
             pw.Text(
-              'Total: ${Money.format(totalGeral, '', symbol: symbol)}',
+              'Total de Receitas: ${Money.format(totalGeral, '', symbol: symbol)}',
               style: const pw.TextStyle(
                 fontSize: 11,
                 fontWeight: pw.FontWeight.bold,
