@@ -29,6 +29,22 @@ class PdfReportService {
     for (final _CategoryGroup g in groups) {
       grandTotal += g.total;
     }
+    double incomeTotal = 0;
+    for (final Transaction t in finance.filtered(
+      type: TransactionType.income,
+      from: from,
+      to: to,
+    )) {
+      incomeTotal += t.amount;
+    }
+    double expenseTotal = 0;
+    for (final Transaction t in finance.filtered(
+      type: TransactionType.expense,
+      from: from,
+      to: to,
+    )) {
+      expenseTotal += t.amount;
+    }
 
     final pw.Document doc = pw.Document();
     pw.ThemeData? theme;
@@ -115,6 +131,13 @@ class PdfReportService {
                     ),
                   ),
                 ],
+              ),
+              pw.NewPage(),
+              _fichaT(
+                income: incomeTotal,
+                expense: expenseTotal,
+                periodLabel: periodLabel,
+                symbol: symbol,
               ),
             ],
       ),
@@ -225,6 +248,117 @@ class PdfReportService {
           ),
         ),
         pw.SizedBox(height: 10),
+      ],
+    );
+  }
+
+  pw.Widget _fichaT({
+    required double income,
+    required double expense,
+    required String periodLabel,
+    required String symbol,
+  }) {
+    pw.Widget cell(String label, double value, PdfColor color,
+        {bool right = false}) {
+      return pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        alignment: right ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
+        child: pw.Column(
+          crossAxisAlignment:
+              right ? pw.CrossAxisAlignment.end : pw.CrossAxisAlignment.start,
+          children: <pw.Widget>[
+            pw.Text(
+              label,
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: color,
+              ),
+            ),
+            pw.SizedBox(height: 6),
+            pw.Text(
+              Money.format(value, '', symbol: symbol),
+              style: pw.TextStyle(
+                fontSize: 14,
+                fontWeight: pw.FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: <pw.Widget>[
+        pw.Text(
+          'Ficha T',
+          style: const pw.TextStyle(
+            fontSize: 16,
+            fontWeight: pw.FontWeight.bold,
+          ),
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(
+          'Totais de receitas e despesas do período: $periodLabel',
+          style: const pw.TextStyle(
+            fontSize: 10,
+            color: PdfColors.grey700,
+          ),
+        ),
+        pw.SizedBox(height: 14),
+        pw.Container(
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColors.grey500, width: 0.8),
+          ),
+          child: pw.Column(
+            children: <pw.Widget>[
+              pw.Container(
+                width: double.infinity,
+                padding:
+                    const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: const pw.BoxDecoration(
+                  border: pw.Border(
+                    bottom: pw.BorderSide(color: PdfColors.grey500, width: 0.8),
+                  ),
+                  color: PdfColors.grey100,
+                ),
+                child: pw.Center(
+                  child: pw.Text(
+                    'Resumo do período',
+                    style: const pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: <pw.Widget>[
+                  pw.Expanded(
+                    child: pw.Container(
+                      decoration: const pw.BoxDecoration(
+                        border: pw.Border(
+                          right: pw.BorderSide(
+                            color: PdfColors.grey500,
+                            width: 0.8,
+                          ),
+                        ),
+                      ),
+                      child: cell('Receitas', income, PdfColors.green700),
+                    ),
+                  ),
+                  pw.Expanded(
+                    child: cell('Despesas', expense, PdfColors.red700,
+                        right: true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
