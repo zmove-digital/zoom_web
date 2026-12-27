@@ -9,9 +9,9 @@ import '../../data/models/account.dart';
 import '../../data/models/category.dart';
 import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../web/desktop/desktop_theme.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/section_card.dart';
 import 'account_transfer_screen.dart';
 
 class AccountsScreen extends StatelessWidget {
@@ -23,6 +23,117 @@ class AccountsScreen extends StatelessWidget {
     final SettingsController settings = context.watch<SettingsController>();
     final ThemeData theme = Theme.of(context);
     final String sym = settings.currencySymbol;
+    final bool isDesktop = DesktopPalette.isDesktopShell(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
+
+    Widget body;
+    if (finance.accounts.isEmpty) {
+      body = EmptyState(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Nenhuma conta ainda',
+        message:
+            'Crie contas como Carteira, Banco ou Poupança e acompanhe o saldo de cada uma.',
+        action: FilledButton.icon(
+          onPressed: () => _openEditor(context, null),
+          icon: const Icon(Icons.add),
+          label: const Text('Criar conta'),
+        ),
+      );
+    } else if (isDesktop) {
+      body = LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double w = constraints.maxWidth;
+          final int columns = w >= 1100 ? 3 : w >= 700 ? 2 : 1;
+          return CustomScrollView(
+            slivers: <Widget>[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _totalCard(context, finance, sym, theme, true),
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        onPressed: finance.accounts.length < 2
+                            ? null
+                            : () => _openTransfer(context),
+                        icon: const Icon(Icons.swap_horiz_rounded),
+                        label: const Text('Transferir entre contas'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: p.text,
+                          side: BorderSide(color: p.border),
+                          backgroundColor: p.card,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    mainAxisExtent: 154,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (BuildContext context, int index) {
+                      final Account a = finance.accounts[index];
+                      return _accountCard(
+                        context,
+                        finance,
+                        a,
+                        sym,
+                        theme,
+                        true,
+                        () => _openEditor(context, a),
+                      );
+                    },
+                    childCount: finance.accounts.length,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    } else {
+      body = ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        children: <Widget>[
+          _totalCard(context, finance, sym, theme, false),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: finance.accounts.length < 2
+                ? null
+                : () => _openTransfer(context),
+            icon: const Icon(Icons.swap_horiz_rounded),
+            label: const Text('Transferir entre contas'),
+          ),
+          const SizedBox(height: 16),
+          ...finance.accounts.map(
+            (Account a) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _accountCard(
+                context,
+                finance,
+                a,
+                sym,
+                theme,
+                false,
+                () => _openEditor(context, a),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return AppScaffold(
       title: 'Contas',
@@ -30,42 +141,10 @@ class AccountsScreen extends StatelessWidget {
         onPressed: () => _openEditor(context, null),
         icon: const Icon(Icons.add),
         label: const Text('Nova conta'),
+        backgroundColor: isDesktop ? DesktopPalette.purple : null,
+        foregroundColor: isDesktop ? Colors.white : null,
       ),
-      body:
-          finance.accounts.isEmpty
-              ? EmptyState(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Nenhuma conta ainda',
-                message:
-                    'Crie contas como Carteira, Banco ou Poupança e acompanhe o saldo de cada uma.',
-                action: FilledButton.icon(
-                  onPressed: () => _openEditor(context, null),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Criar conta'),
-                ),
-              )
-              : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                children: <Widget>[
-                  _totalCard(context, finance, sym, theme),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed:
-                        finance.accounts.length < 2
-                            ? null
-                            : () => _openTransfer(context),
-                    icon: const Icon(Icons.swap_horiz_rounded),
-                    label: const Text('Transferir entre contas'),
-                  ),
-                  const SizedBox(height: 16),
-                  ...finance.accounts.map(
-                    (Account a) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _accountCard(context, finance, a, sym, theme),
-                    ),
-                  ),
-                ],
-              ),
+      body: body,
     );
   }
 
@@ -74,32 +153,89 @@ class AccountsScreen extends StatelessWidget {
     FinanceController finance,
     String sym,
     ThemeData theme,
+    bool isDesktop,
   ) {
+    final DesktopPaletteData p = DesktopPalette.of(context);
     final double total = finance.totalBalance;
-    return SectionCard(
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDesktop ? p.card : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDesktop
+              ? DesktopPalette.purple.withValues(alpha: 0.32)
+              : theme.colorScheme.outline.withValues(alpha: 0.18),
+        ),
+        boxShadow: isDesktop
+            ? <BoxShadow>[
+                BoxShadow(
+                  color: DesktopPalette.purple.withValues(alpha: 0.10),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : null,
+      ),
       child: Row(
         children: <Widget>[
           Container(
-            padding: const EdgeInsets.all(10),
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[
+                  DesktopPalette.purple.withValues(alpha: 0.95),
+                  DesktopPalette.blue.withValues(alpha: 0.55),
+                ],
+              ),
+              boxShadow: isDesktop
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: DesktopPalette.purple.withValues(alpha: 0.35),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
             ),
-            child: Icon(
+            child: const Icon(
               Icons.account_balance_wallet_rounded,
-              color: theme.colorScheme.primary,
+              color: Colors.white,
+              size: 22,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Saldo total', style: theme.textTheme.bodySmall),
                 Text(
-                  Money.format(total, '', symbol: sym),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
+                  'Saldo total',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isDesktop
+                        ? p.muted
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    Money.format(total, '', symbol: sym),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: isDesktop
+                          ? p.text
+                          : theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                    maxLines: 1,
                   ),
                 ),
               ],
@@ -116,46 +252,122 @@ class AccountsScreen extends StatelessWidget {
     Account a,
     String sym,
     ThemeData theme,
+    bool isDesktop,
+    VoidCallback onTap,
   ) {
+    final DesktopPaletteData p = DesktopPalette.of(context);
     final double balance = finance.accountBalance(a.id);
-    return SectionCard(
-      onTap: () => _openEditor(context, a),
-      child: Row(
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: a.color.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(12),
+    final Color accent = a.color;
+    final Color titleColor =
+        isDesktop ? p.text : theme.colorScheme.onSurface;
+    final Color subColor = isDesktop
+        ? p.muted
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: isDesktop ? p.card : theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDesktop
+                  ? accent.withValues(alpha: 0.30)
+                  : theme.colorScheme.outline.withValues(alpha: 0.18),
             ),
-            child: Icon(a.icon, color: a.color),
+            boxShadow: isDesktop
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.08),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10),
+                    ),
+                  ]
+                : null,
           ),
-          const SizedBox(width: 12),
-          Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            accent.withValues(alpha: 0.95),
+                            accent.withValues(alpha: 0.35),
+                          ],
+                        ),
+                        boxShadow: isDesktop
+                            ? <BoxShadow>[
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.30),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Icon(a.icon, color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        a.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: titleColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: isDesktop ? p.muted : subColor,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Text(
-                  a.name,
+                  a.type.label,
+                  style: theme.textTheme.bodySmall?.copyWith(color: subColor),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                ),
+                const Spacer(),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    Money.format(balance, '', symbol: sym),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: balance < 0
+                          ? (isDesktop ? DesktopPalette.red : theme.colorScheme.error)
+                          : titleColor,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                    maxLines: 1,
                   ),
                 ),
-                Text(a.type.label, style: theme.textTheme.bodySmall),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            Money.format(balance, '', symbol: sym),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: balance < 0 ? theme.colorScheme.error : null,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

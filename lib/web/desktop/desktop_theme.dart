@@ -3,7 +3,28 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings.dart';
 
-/// Paleta do Painel Central desktop (tema escuro grafite).
+/// Tokens de superfície/texto do shell desktop, variáveis conforme o tema.
+class DesktopPaletteData {
+  const DesktopPaletteData({
+    required this.background,
+    required this.sidebar,
+    required this.card,
+    required this.cardHover,
+    required this.border,
+    required this.text,
+    required this.muted,
+  });
+
+  final Color background;
+  final Color sidebar;
+  final Color card;
+  final Color cardHover;
+  final Color border;
+  final Color text;
+  final Color muted;
+}
+
+/// Paleta do Painel Central desktop (padrão escuro grafite, com variante clara).
 class DesktopPalette {
   static const Color background = Color(0xFF111217);
   static const Color sidebar = Color(0xFF16181F);
@@ -33,22 +54,57 @@ class DesktopPalette {
     Color(0xFF60A5FA),
     Color(0xFFF472B6),
   ];
+
+  static const DesktopPaletteData dark = DesktopPaletteData(
+    background: background,
+    sidebar: sidebar,
+    card: card,
+    cardHover: cardHover,
+    border: border,
+    text: text,
+    muted: muted,
+  );
+
+  static const DesktopPaletteData light = DesktopPaletteData(
+    background: Color(0xFFF4F6FB),
+    sidebar: Color(0xFFFFFFFF),
+    card: Color(0xFFFFFFFF),
+    cardHover: Color(0xFFEEF1F8),
+    border: Color(0xFFE1E5F0),
+    text: Color(0xFF171923),
+    muted: Color(0xFF667085),
+  );
+
+  static DesktopPaletteData of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+
+  /// Identifica se a tela está dentro do shell desktop/web (claro ou escuro).
+  static bool isDesktopShell(BuildContext context) {
+    final Color bg = Theme.of(context).scaffoldBackgroundColor;
+    return bg == dark.background || bg == light.background;
+  }
 }
 
-/// Tema escuro aplicado apenas ao shell desktop/web.
-ThemeData buildDesktopTheme(AppSettings settings) {
-  final ThemeData base = AppTheme.build(settings, Brightness.dark);
+/// Tema aplicado ao shell desktop/web, respeitando claro/escuro.
+ThemeData buildDesktopTheme(AppSettings settings, {bool dark = true}) {
+  final ThemeData base = AppTheme.build(
+    settings,
+    dark ? Brightness.dark : Brightness.light,
+  );
+  final DesktopPaletteData p = dark ? DesktopPalette.dark : DesktopPalette.light;
   final ColorScheme scheme = base.colorScheme.copyWith(
-    surface: DesktopPalette.background,
-    surfaceContainerLowest: const Color(0xFF0C0D11),
-    surfaceContainerLow: DesktopPalette.sidebar,
-    surfaceContainer: DesktopPalette.card,
-    surfaceContainerHigh: DesktopPalette.cardHover,
-    surfaceContainerHighest: DesktopPalette.card,
-    onSurface: DesktopPalette.text,
-    onSurfaceVariant: DesktopPalette.muted,
-    outline: DesktopPalette.border,
-    outlineVariant: DesktopPalette.border,
+    surface: p.background,
+    surfaceContainerLowest: dark
+        ? const Color(0xFF0C0D11)
+        : const Color(0xFFE9EDF6),
+    surfaceContainerLow: p.sidebar,
+    surfaceContainer: p.card,
+    surfaceContainerHigh: p.cardHover,
+    surfaceContainerHighest: p.card,
+    onSurface: p.text,
+    onSurfaceVariant: p.muted,
+    outline: p.border,
+    outlineVariant: p.border,
     primary: DesktopPalette.purple,
     onPrimary: Colors.white,
     secondary: DesktopPalette.blue,
@@ -57,29 +113,29 @@ ThemeData buildDesktopTheme(AppSettings settings) {
   );
   return base.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: DesktopPalette.background,
+    scaffoldBackgroundColor: p.background,
     cardTheme: CardThemeData(
       elevation: 0,
-      color: DesktopPalette.card,
+      color: p.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: DesktopPalette.border),
+        side: BorderSide(color: p.border),
       ),
       margin: EdgeInsets.zero,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: DesktopPalette.sidebar,
+      fillColor: p.sidebar,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: DesktopPalette.border),
+        borderSide: BorderSide(color: p.border),
       ),
       contentPadding:
           const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
-    dividerTheme: const DividerThemeData(color: DesktopPalette.border),
+    dividerTheme: DividerThemeData(color: p.border),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: DesktopPalette.sidebar,
+      backgroundColor: p.sidebar,
       indicatorColor: DesktopPalette.purple.withValues(alpha: 0.22),
       elevation: 0,
     ),

@@ -1073,12 +1073,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
               showTitles: true,
               reservedSize: 56,
               getTitlesWidget:
-                  (double value, TitleMeta meta) => Text(
-                    Money.compact(value, sym, space: false),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    style: theme.textTheme.labelSmall,
+                  (double value, TitleMeta meta) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(
+                      Money.compact(value, sym, space: false),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: theme.textTheme.labelSmall,
+                    ),
                   ),
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../data/models/app_settings.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../screens/transactions/transactions_screen.dart';
@@ -27,7 +28,6 @@ class DesktopPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final FinanceController finance = context.watch<FinanceController>();
     final SettingsController settings = context.watch<SettingsController>();
-    final ThemeData theme = Theme.of(context);
     final String sym = settings.currencySymbol;
     final bool sample = finance.transactions.isEmpty;
 
@@ -79,52 +79,7 @@ class DesktopPanel extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'Painel Central',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: DesktopPalette.text,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Visão geral das suas finanças',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: DesktopPalette.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (sample)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: DesktopPalette.purple.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: DesktopPalette.purple.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Text(
-                      'Dados de exemplo',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: DesktopPalette.purple,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            _PanelHeader(sample: sample),
             const SizedBox(height: 24),
             _SummaryGrid(
               cols: cardCols,
@@ -137,6 +92,7 @@ class DesktopPanel extends StatelessWidget {
                   DesktopPalette.purple,
                   'Disponível em todas as contas',
                   hidden: settings.settings.hideBalance,
+                  hiddenText: '$sym••••••',
                 ),
                 _SummaryCardData(
                   'Receitas',
@@ -145,6 +101,7 @@ class DesktopPanel extends StatelessWidget {
                   DesktopPalette.green,
                   'Entradas de ${DateFormatMonth.label(month)}',
                   hidden: settings.settings.hideBalance,
+                  hiddenText: '$sym••••••',
                 ),
                 _SummaryCardData(
                   'Despesas',
@@ -153,6 +110,7 @@ class DesktopPanel extends StatelessWidget {
                   DesktopPalette.red,
                   'Saídas de ${DateFormatMonth.label(month)}',
                   hidden: settings.settings.hideBalance,
+                  hiddenText: '$sym••••••',
                 ),
               ],
             ),
@@ -303,6 +261,7 @@ class _SummaryCardData {
     this.color,
     this.caption, {
     this.hidden = false,
+    this.hiddenText = r'R$••••••',
   });
   final String label;
   final String value;
@@ -310,6 +269,7 @@ class _SummaryCardData {
   final Color color;
   final String caption;
   final bool hidden;
+  final String hiddenText;
 }
 
 class _SummaryGrid extends StatelessWidget {
@@ -357,12 +317,13 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: DesktopPalette.card,
+        color: p.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: DesktopPalette.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,7 +344,7 @@ class _SummaryCard extends StatelessWidget {
                 child: Text(
                   data.label,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: DesktopPalette.muted,
+                    color: p.muted,
                     fontWeight: FontWeight.w500,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -396,9 +357,9 @@ class _SummaryCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              data.hidden ? r'R$••••••' : data.value,
+              data.hidden ? data.hiddenText : data.value,
               style: theme.textTheme.headlineSmall?.copyWith(
-                color: DesktopPalette.text,
+                color: p.text,
                 fontWeight: FontWeight.w700,
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
@@ -409,7 +370,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             data.caption,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: DesktopPalette.muted,
+              color: p.muted,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -440,6 +401,7 @@ class _CategoryPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     final double total = slices.fold<double>(
       0,
       (double sum, _Slice s) => sum + s.value,
@@ -449,9 +411,9 @@ class _CategoryPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: DesktopPalette.card,
+        color: p.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: DesktopPalette.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,7 +424,7 @@ class _CategoryPanel extends StatelessWidget {
                 child: Text(
                   title,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: DesktopPalette.text,
+                    color: p.text,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -515,6 +477,7 @@ class _EmptyCategory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     return SizedBox(
       height: 250,
       child: Center(
@@ -525,14 +488,14 @@ class _EmptyCategory extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: DesktopPalette.sidebar,
+                color: p.sidebar,
                 shape: BoxShape.circle,
-                border: Border.all(color: DesktopPalette.border),
+                border: Border.all(color: p.border),
               ),
               child: Icon(
                 Icons.pie_chart_outline_rounded,
                 size: 28,
-                color: DesktopPalette.muted.withValues(alpha: 0.75),
+                color: p.muted.withValues(alpha: 0.75),
               ),
             ),
             const SizedBox(height: 14),
@@ -540,7 +503,7 @@ class _EmptyCategory extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: DesktopPalette.muted,
+                color: p.muted,
               ),
             ),
             if (hint != null) ...<Widget>[
@@ -549,7 +512,7 @@ class _EmptyCategory extends StatelessWidget {
                 hint!,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: DesktopPalette.muted.withValues(alpha: 0.75),
+                  color: p.muted.withValues(alpha: 0.75),
                 ),
               ),
             ],
@@ -576,6 +539,7 @@ class _DonutContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool stacked = constraints.maxWidth < 340;
@@ -607,7 +571,7 @@ class _DonutContent extends StatelessWidget {
                   Text(
                     'Total',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: DesktopPalette.muted,
+                      color: p.muted,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -615,10 +579,10 @@ class _DonutContent extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       hidden
-                          ? r'R$••••'
+                          ? '$symbol••••'
                           : Money.format(total, '', symbol: symbol),
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: DesktopPalette.text,
+                        color: p.text,
                         fontWeight: FontWeight.w700,
                         fontFeatures: const <FontFeature>[
                           FontFeature.tabularFigures(),
@@ -652,7 +616,7 @@ class _DonutContent extends StatelessWidget {
                       child: Text(
                         slice.name,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: DesktopPalette.muted,
+                          color: p.muted,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -663,7 +627,7 @@ class _DonutContent extends StatelessWidget {
                           ? '••••'
                           : Money.format(slice.value, '', symbol: symbol),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: DesktopPalette.text,
+                        color: p.text,
                         fontWeight: FontWeight.w600,
                         fontFeatures: const <FontFeature>[
                           FontFeature.tabularFigures(),
@@ -693,6 +657,199 @@ class _DonutContent extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Cabeçalho do Painel Central com controles de tema e privacidade de valores.
+class _PanelHeader extends StatelessWidget {
+  const _PanelHeader({required this.sample});
+
+  final bool sample;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
+    final SettingsController settings = context.watch<SettingsController>();
+    final bool dark = theme.brightness == Brightness.dark;
+    final bool hidden = settings.settings.hideBalance;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Painel Central',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Visão geral das suas finanças',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: p.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (sample)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: DesktopPalette.purple.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: DesktopPalette.purple.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  'Dados de exemplo',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: DesktopPalette.purple,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: p.sidebar,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _ThemeChoice(
+                    label: 'Claro',
+                    icon: Icons.light_mode_rounded,
+                    selected: !dark,
+                    onTap: () => settings.setThemeMode(AppThemeMode.light),
+                  ),
+                  _ThemeChoice(
+                    label: 'Escuro',
+                    icon: Icons.dark_mode_rounded,
+                    selected: dark,
+                    onTap: () => settings.setThemeMode(AppThemeMode.dark),
+                  ),
+                ],
+              ),
+            ),
+            InkWell(
+              onTap: () => settings.setHideBalance(!hidden),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: hidden
+                      ? DesktopPalette.purple.withValues(alpha: 0.16)
+                      : p.sidebar,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: hidden
+                        ? DesktopPalette.purple.withValues(alpha: 0.45)
+                        : p.border,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      hidden
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      size: 18,
+                      color: hidden ? DesktopPalette.purple : p.muted,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      hidden ? 'Mostrar valores' : 'Ocultar valores',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: hidden ? DesktopPalette.purple : p.text,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeChoice extends StatelessWidget {
+  const _ThemeChoice({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
+    return Material(
+      color: selected
+          ? DesktopPalette.purple.withValues(alpha: 0.18)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                icon,
+                size: 17,
+                color: selected ? DesktopPalette.purple : p.muted,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: selected ? DesktopPalette.purple : p.muted,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

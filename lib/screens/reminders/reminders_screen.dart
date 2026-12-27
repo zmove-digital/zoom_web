@@ -9,9 +9,9 @@ import '../../services/notification_service.dart';
 import '../../services/sound_service.dart';
 import '../../state/reminder_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../web/desktop/desktop_theme.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/section_card.dart';
 
 String _repeatLabel(ReminderRepeat r) {
   switch (r) {
@@ -32,7 +32,66 @@ class RemindersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ReminderController controller = context.watch<ReminderController>();
-    final ThemeData theme = Theme.of(context);
+    final List<Reminder> items = controller.upcoming;
+    final bool isDesktop = DesktopPalette.isDesktopShell(context);
+
+    Widget body;
+    if (items.isEmpty) {
+      body = EmptyState(
+        icon: Icons.alarm_outlined,
+        title: 'Nenhum lembrete',
+        message:
+            'Crie alarmes para pagar contas, registrar gastos ou escrever no diário.',
+        action: FilledButton.icon(
+          onPressed: () => _openEditor(context, null),
+          icon: const Icon(Icons.add),
+          label: const Text('Criar lembrete'),
+        ),
+      );
+    } else if (isDesktop) {
+      body = LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double w = constraints.maxWidth;
+          final int columns = w >= 1100
+              ? 3
+              : w >= 700
+                  ? 2
+                  : 1;
+          return GridView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              mainAxisExtent: 168,
+            ),
+            itemCount: items.length,
+            itemBuilder: (BuildContext context, int index) {
+              final Reminder r = items[index];
+              return _ReminderCard(
+                reminder: r,
+                onTap: () => _openEditor(context, r),
+                onToggle: (bool v) => controller.toggle(r, v),
+              );
+            },
+          );
+        },
+      );
+    } else {
+      body = ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (BuildContext context, int index) {
+          final Reminder r = items[index];
+          return _ReminderCard(
+            reminder: r,
+            onTap: () => _openEditor(context, r),
+            onToggle: (bool v) => controller.toggle(r, v),
+          );
+        },
+      );
+    }
 
     return AppScaffold(
       title: 'Lembretes e alarmes',
@@ -40,72 +99,10 @@ class RemindersScreen extends StatelessWidget {
         onPressed: () => _openEditor(context, null),
         icon: const Icon(Icons.add),
         label: const Text('Novo'),
+        backgroundColor: isDesktop ? DesktopPalette.purple : null,
+        foregroundColor: isDesktop ? Colors.white : null,
       ),
-      body: controller.reminders.isEmpty
-          ? EmptyState(
-              icon: Icons.alarm_outlined,
-              title: 'Nenhum lembrete',
-              message:
-                  'Crie alarmes para pagar contas, registrar gastos ou escrever no diário.',
-              action: FilledButton.icon(
-                onPressed: () => _openEditor(context, null),
-                icon: const Icon(Icons.add),
-                label: const Text('Criar lembrete'),
-              ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-              itemCount: controller.upcoming.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (BuildContext context, int index) {
-                final Reminder r = controller.upcoming[index];
-                return SectionCard(
-                  onTap: () => _openEditor(context, r),
-                  child: Row(
-                    children: <Widget>[
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary
-                              .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(Icons.alarm,
-                            color: theme.colorScheme.primary),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              r.title.isEmpty ? 'Lembrete' : r.title,
-                              style: theme.textTheme.titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            if (r.message.isNotEmpty)
-                              Text(r.message,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall),
-                            Text(
-                              '${DateHelpers.dateTime.format(r.dateTime)} • ${_repeatLabel(r.repeat)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.outline,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: r.enabled,
-                        onChanged: (bool v) => controller.toggle(r, v),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+      body: body,
     );
   }
 
@@ -119,6 +116,195 @@ class RemindersScreen extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (_) => _ReminderEditor(reminder: reminder),
+    );
+  }
+}
+
+class _ReminderCard extends StatelessWidget {
+  const _ReminderCard({
+    required this.reminder,
+    required this.onTap,
+    required this.onToggle,
+  });
+
+  final Reminder reminder;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final bool isDesktop = DesktopPalette.isDesktopShell(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
+    final Color accent =
+        reminder.enabled ? DesktopPalette.purple : p.muted;
+    final Color bg = isDesktop ? p.card : theme.colorScheme.surface;
+    final Color border = isDesktop
+        ? (reminder.enabled
+            ? DesktopPalette.purple.withValues(alpha: 0.35)
+            : p.border)
+        : theme.colorScheme.outline.withValues(alpha: 0.18);
+    final Color titleColor = isDesktop ? p.text : theme.colorScheme.onSurface;
+    final Color subColor = isDesktop ? p.muted : theme.colorScheme.onSurfaceVariant;
+    final String title = reminder.title.isEmpty ? 'Lembrete' : reminder.title;
+    final String when =
+        '${DateHelpers.dateTime.format(reminder.dateTime)} • ${_repeatLabel(reminder.repeat)}';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: border),
+            boxShadow: isDesktop
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: accent.withValues(alpha: reminder.enabled ? 0.10 : 0.03),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            accent.withValues(alpha: reminder.enabled ? 0.95 : 0.35),
+                            (reminder.enabled ? DesktopPalette.blue : p.border)
+                                .withValues(alpha: reminder.enabled ? 0.55 : 0.25),
+                          ],
+                        ),
+                        boxShadow: reminder.enabled && isDesktop
+                            ? <BoxShadow>[
+                                BoxShadow(
+                                  color: DesktopPalette.purple.withValues(alpha: 0.35),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Icon(
+                        reminder.enabled ? Icons.alarm_rounded : Icons.alarm_off_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                    const Spacer(),
+                    Switch.adaptive(
+                      value: reminder.enabled,
+                      onChanged: onToggle,
+                      activeThumbColor: isDesktop ? DesktopPalette.turquoise : null,
+                      activeTrackColor:
+                          isDesktop ? DesktopPalette.turquoise.withValues(alpha: 0.35) : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: titleColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (reminder.message.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    reminder.message,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: subColor,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 14,
+                      color: isDesktop ? DesktopPalette.blue : subColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        when,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: subColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    if (reminder.enabled)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: DesktopPalette.green.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: DesktopPalette.green.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          'Ativo',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: DesktopPalette.green,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: p.muted.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: p.muted.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Text(
+                          'Pausado',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: p.muted,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -6,11 +6,12 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/id_generator.dart';
 import '../../data/models/account.dart';
 import '../../data/models/category.dart';
-import '../../data/models/goal.dart';import '../../state/finance_controller.dart';
+import '../../data/models/goal.dart';
+import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../web/desktop/desktop_theme.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/section_card.dart';
 
 class GoalsScreen extends StatelessWidget {
   const GoalsScreen({super.key});
@@ -20,6 +21,65 @@ class GoalsScreen extends StatelessWidget {
     final FinanceController finance = context.watch<FinanceController>();
     final SettingsController settings = context.watch<SettingsController>();
     final String sym = settings.currencySymbol;
+    final bool isDesktop = DesktopPalette.isDesktopShell(context);
+
+    Widget body;
+    if (finance.goals.isEmpty) {
+      body = EmptyState(
+        icon: Icons.flag_outlined,
+        title: 'Nenhuma meta ainda',
+        message:
+            'Crie metas como "viagem", "celular novo" e acompanhe o progresso.',
+        action: FilledButton.icon(
+          onPressed: () => _openEditor(context, null),
+          icon: const Icon(Icons.add),
+          label: const Text('Criar meta'),
+        ),
+      );
+    } else if (isDesktop) {
+      body = LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double w = constraints.maxWidth;
+          final int columns = w >= 1100 ? 3 : w >= 700 ? 2 : 1;
+          return GridView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              mainAxisExtent: 232,
+            ),
+            itemCount: finance.goals.length,
+            itemBuilder: (BuildContext context, int index) {
+              final Goal g = finance.goals[index];
+              return _GoalCard(
+                goal: g,
+                sym: sym,
+                isDesktop: true,
+                onEdit: () => _openEditor(context, g),
+                onContribute: () => _contribute(context, g, sym),
+              );
+            },
+          );
+        },
+      );
+    } else {
+      body = ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        itemCount: finance.goals.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (BuildContext context, int index) {
+          final Goal g = finance.goals[index];
+          return _GoalCard(
+            goal: g,
+            sym: sym,
+            isDesktop: false,
+            onEdit: () => _openEditor(context, g),
+            onContribute: () => _contribute(context, g, sym),
+          );
+        },
+      );
+    }
 
     return AppScaffold(
       title: 'Metas',
@@ -27,113 +87,10 @@ class GoalsScreen extends StatelessWidget {
         onPressed: () => _openEditor(context, null),
         icon: const Icon(Icons.add),
         label: const Text('Nova meta'),
+        backgroundColor: isDesktop ? DesktopPalette.purple : null,
+        foregroundColor: isDesktop ? Colors.white : null,
       ),
-      body: finance.goals.isEmpty
-          ? EmptyState(
-              icon: Icons.flag_outlined,
-              title: 'Nenhuma meta ainda',
-              message:
-                  'Crie metas como "viagem", "celular novo" e acompanhe o progresso.',
-              action: FilledButton.icon(
-                onPressed: () => _openEditor(context, null),
-                icon: const Icon(Icons.add),
-                label: const Text('Criar meta'),
-              ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-              itemCount: finance.goals.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (BuildContext context, int index) {
-                final Goal g = finance.goals[index];
-                return SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: colorFromHex(g.colorHex)
-                                  .withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              kIconsByCodePoint[g.iconCodePoint] ?? Icons.flag,
-                              color: colorFromHex(g.colorHex),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(g.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                            fontWeight: FontWeight.w700)),
-                                Text(
-                                  '${Money.format(g.savedAmount, '', symbol: sym)} de ${Money.format(g.targetAmount, '', symbol: sym)}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _openEditor(context, g),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: LinearProgressIndicator(
-                          value: g.progress.toDouble(),
-                          minHeight: 12,
-                          color: colorFromHex(g.colorHex),
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Text('${(g.progress * 100).toStringAsFixed(0)}%',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w800)),
-                          if (g.deadline != null)
-                            Text(
-                              'até ${DateHelpers.full.format(g.deadline!)}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  _contribute(context, g, sym),
-                              icon: const Icon(Icons.add),
-                              label: const Text('Guardar'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+      body: body,
     );
   }
 
@@ -475,6 +432,195 @@ class _GoalEditorState extends State<_GoalEditor> {
               ],
             ),
             const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GoalCard extends StatelessWidget {
+  const _GoalCard({
+    required this.goal,
+    required this.sym,
+    required this.isDesktop,
+    required this.onEdit,
+    required this.onContribute,
+  });
+
+  final Goal goal;
+  final String sym;
+  final bool isDesktop;
+  final VoidCallback onEdit;
+  final VoidCallback onContribute;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
+    final Color accent = colorFromHex(goal.colorHex);
+    final Color bg = isDesktop ? p.card : theme.colorScheme.surface;
+    final Color border = isDesktop
+        ? accent.withValues(alpha: 0.32)
+        : theme.colorScheme.outline.withValues(alpha: 0.18);
+    final Color titleColor =
+        isDesktop ? p.text : theme.colorScheme.onSurface;
+    final Color subColor = isDesktop
+        ? p.muted
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border),
+        boxShadow: isDesktop
+            ? <BoxShadow>[
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.09),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        accent.withValues(alpha: 0.95),
+                        accent.withValues(alpha: 0.35),
+                      ],
+                    ),
+                    boxShadow: isDesktop
+                        ? <BoxShadow>[
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.30),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Icon(
+                    kIconsByCodePoint[goal.iconCodePoint] ?? Icons.flag,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    goal.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: titleColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    color: isDesktop ? p.muted : null,
+                  ),
+                  onPressed: onEdit,
+                  splashRadius: 20,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${Money.format(goal.savedAmount, '', symbol: sym)} de ${Money.format(goal.targetAmount, '', symbol: sym)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: subColor,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: goal.progress.toDouble(),
+                minHeight: 10,
+                color: accent,
+                backgroundColor: isDesktop
+                    ? p.sidebar
+                    : theme.colorScheme.surfaceContainerHighest,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: accent.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    '${(goal.progress * 100).toStringAsFixed(0)}%',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: isDesktop ? accent : titleColor,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    goal.deadline != null
+                        ? 'até ${DateHelpers.full.format(goal.deadline!)}'
+                        : '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: subColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onContribute,
+                icon: const Icon(Icons.add),
+                label: const Text('Guardar'),
+                style: isDesktop
+                    ? OutlinedButton.styleFrom(
+                        foregroundColor: p.text,
+                        side: BorderSide(
+                          color: accent.withValues(alpha: 0.45),
+                        ),
+                        backgroundColor: accent.withValues(alpha: 0.08),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
           ],
         ),
       ),

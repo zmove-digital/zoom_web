@@ -118,6 +118,9 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   Widget build(BuildContext context) {
     final SettingsController settings = context.watch<SettingsController>();
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final DesktopPaletteData p =
+        dark ? DesktopPalette.dark : DesktopPalette.light;
     final double width = MediaQuery.sizeOf(context).width;
     final bool fullSidebar = width >= 1040;
     final bool railSidebar = width >= 680 && width < 1040;
@@ -144,9 +147,9 @@ class _DesktopShellState extends State<DesktopShell> {
     );
 
     return Theme(
-      data: buildDesktopTheme(settings.settings),
+      data: buildDesktopTheme(settings.settings, dark: dark),
       child: Scaffold(
-        backgroundColor: DesktopPalette.background,
+        backgroundColor: p.background,
         drawer: mobileNav ? _DrawerMenu(items: _items, index: _index, onSelect: _select) : null,
         body: Row(
           children: <Widget>[
@@ -254,12 +257,13 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     final double width = compact ? 76 : 244;
     return Container(
       width: width,
-      decoration: const BoxDecoration(
-        color: DesktopPalette.sidebar,
-        border: Border(right: BorderSide(color: DesktopPalette.border)),
+      decoration: BoxDecoration(
+        color: p.sidebar,
+        border: Border(right: BorderSide(color: p.border)),
       ),
       child: Column(
         crossAxisAlignment:
@@ -284,7 +288,7 @@ class _Sidebar extends StatelessWidget {
                       Text(
                         'ZOOM',
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: DesktopPalette.text,
+                          color: p.text,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1,
                         ),
@@ -306,7 +310,7 @@ class _Sidebar extends StatelessWidget {
                       Text(
                         'ZOOM',
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: DesktopPalette.text,
+                          color: p.text,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
                         ),
@@ -364,24 +368,24 @@ class _Sidebar extends StatelessWidget {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 18, vertical: 14),
             child: compact
-                ? const Icon(
+                ? Icon(
                     Icons.lock_outline_rounded,
                     size: 18,
-                    color: DesktopPalette.muted,
+                    color: p.muted,
                   )
                 : Row(
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.lock_outline_rounded,
                         size: 16,
-                        color: DesktopPalette.muted,
+                        color: p.muted,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Seus dados ficam neste dispositivo',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: DesktopPalette.muted,
+                            color: p.muted,
                           ),
                         ),
                       ),
@@ -410,7 +414,8 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color fg = selected ? DesktopPalette.purple : DesktopPalette.muted;
+    final DesktopPaletteData p = DesktopPalette.of(context);
+    final Color fg = selected ? DesktopPalette.purple : p.muted;
     final Color bg = selected
         ? DesktopPalette.purple.withValues(alpha: 0.16)
         : Colors.transparent;
@@ -436,7 +441,7 @@ class _SidebarItem extends StatelessWidget {
                   child: Text(
                     item.label,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: selected ? DesktopPalette.text : DesktopPalette.muted,
+                      color: selected ? p.text : p.muted,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -471,6 +476,7 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     final WebEntitlementController web = context.watch<WebEntitlementController>();
     final SettingsController settings = context.watch<SettingsController>();
     final String name = settings.settings.userName.trim();
@@ -479,9 +485,9 @@ class _TopBar extends StatelessWidget {
     return Container(
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: DesktopPalette.background,
-        border: Border(bottom: BorderSide(color: DesktopPalette.border)),
+      decoration: BoxDecoration(
+        color: p.background,
+        border: Border(bottom: BorderSide(color: p.border)),
       ),
       child: Row(
         children: <Widget>[
@@ -489,16 +495,16 @@ class _TopBar extends StatelessWidget {
             IconButton(
               onPressed: onOpenMenu,
               icon: const Icon(Icons.menu_rounded),
-              color: DesktopPalette.muted,
+              color: p.muted,
             )
           else
             const SizedBox(width: 36),
           const Spacer(),
           Container(
             decoration: BoxDecoration(
-              color: DesktopPalette.sidebar,
+              color: p.sidebar,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: DesktopPalette.border),
+              border: Border.all(color: p.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -506,7 +512,7 @@ class _TopBar extends StatelessWidget {
                 IconButton(
                   onPressed: onPrev,
                   icon: const Icon(Icons.chevron_left_rounded),
-                  color: DesktopPalette.muted,
+                  color: p.muted,
                   tooltip: 'Mês anterior',
                   visualDensity: VisualDensity.compact,
                 ),
@@ -518,7 +524,7 @@ class _TopBar extends StatelessWidget {
                     child: Text(
                       label,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: DesktopPalette.text,
+                        color: p.text,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -527,7 +533,7 @@ class _TopBar extends StatelessWidget {
                 IconButton(
                   onPressed: onNext,
                   icon: const Icon(Icons.chevron_right_rounded),
-                  color: DesktopPalette.muted,
+                  color: p.muted,
                   tooltip: 'Próximo mês',
                   visualDensity: VisualDensity.compact,
                 ),
@@ -541,10 +547,10 @@ class _TopBar extends StatelessWidget {
                 ? 'Foto de perfil enviada (PNG, JPG, WEBP) • Clique para trocar'
                 : 'Clique para enviar uma foto de perfil (PNG, JPG, WEBP)',
             offset: const Offset(0, 48),
-            color: DesktopPalette.card,
+            color: p.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: DesktopPalette.border),
+              side: BorderSide(color: p.border),
             ),
             onSelected: (String value) async {
               if (value == 'settings') {
@@ -586,7 +592,7 @@ class _TopBar extends StatelessWidget {
                         Text(
                           name.isEmpty ? 'Conta ZOOM' : name,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: DesktopPalette.text,
+                            color: p.text,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -598,7 +604,7 @@ class _TopBar extends StatelessWidget {
                           ? 'Modo prévia (sem login)'
                           : (web.user?.email ?? 'Não conectada'),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: DesktopPalette.muted,
+                        color: p.muted,
                       ),
                     ),
                   ],
@@ -618,23 +624,23 @@ class _TopBar extends StatelessWidget {
               ),
               if (settings.settings.profileImagePath != null &&
                   settings.settings.profileImagePath!.isNotEmpty)
-                const PopupMenuItem<String>(
+                PopupMenuItem<String>(
                   value: 'removePhoto',
                   child: ListTile(
                     dense: true,
                     leading: Icon(Icons.person_off_outlined,
-                        color: DesktopPalette.muted, size: 20),
-                    title: Text('Remover foto'),
+                        color: p.muted, size: 20),
+                    title: const Text('Remover foto'),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              const PopupMenuItem<String>(
+              PopupMenuItem<String>(
                 value: 'settings',
                 child: ListTile(
                   dense: true,
                   leading: Icon(Icons.settings_outlined,
-                      color: DesktopPalette.muted, size: 20),
-                  title: Text('Configurações'),
+                      color: p.muted, size: 20),
+                  title: const Text('Configurações'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -665,12 +671,12 @@ class _TopBar extends StatelessWidget {
                   Text(
                     name.isEmpty ? 'Minha conta' : name,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: DesktopPalette.text,
+                      color: p.text,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const Icon(Icons.keyboard_arrow_down_rounded,
-                      size: 18, color: DesktopPalette.muted),
+                  Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 18, color: p.muted),
                 ],
               ],
             ),
@@ -713,8 +719,9 @@ class _DrawerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     return Drawer(
-      backgroundColor: DesktopPalette.sidebar,
+      backgroundColor: p.sidebar,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -743,7 +750,7 @@ class _DrawerMenu extends StatelessWidget {
                   Text(
                     'ZOOM',
                     style: theme.textTheme.titleLarge?.copyWith(
-                      color: DesktopPalette.text,
+                      color: p.text,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.8,
                     ),
@@ -778,6 +785,7 @@ class _HelpScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
     const List<(String, String)> topics = <(String, String)>[
       ('Onde ficam meus dados?',
           'Todos os lançamentos ficam apenas neste navegador (IndexedDB). Nada é enviado para servidores financeiros.'),
@@ -794,7 +802,7 @@ class _HelpScreen extends StatelessWidget {
         Text(
           'Central de ajuda',
           style: theme.textTheme.headlineMedium?.copyWith(
-            color: DesktopPalette.text,
+            color: p.text,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -804,9 +812,9 @@ class _HelpScreen extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: DesktopPalette.card,
+              color: p.card,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: DesktopPalette.border),
+              border: Border.all(color: p.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -814,7 +822,7 @@ class _HelpScreen extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: DesktopPalette.text,
+                    color: p.text,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -822,7 +830,7 @@ class _HelpScreen extends StatelessWidget {
                 Text(
                   body,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: DesktopPalette.muted,
+                    color: p.muted,
                   ),
                 ),
               ],
