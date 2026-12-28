@@ -36,6 +36,7 @@ class _DesktopNav {
 }
 
 class _DesktopShellState extends State<DesktopShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   bool _sidebarCollapsed = false;
@@ -141,7 +142,7 @@ class _DesktopShellState extends State<DesktopShell> {
             _month = DateTime(DateTime.now().year, DateTime.now().month);
           }),
           showMenu: mobileNav,
-          onOpenMenu: () => Scaffold.of(context).openDrawer(),
+          onOpenMenu: () => _scaffoldKey.currentState?.openDrawer(),
           showCollapse: fullSidebar,
           collapsed: _sidebarCollapsed,
           onToggleCollapse: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
@@ -155,6 +156,7 @@ class _DesktopShellState extends State<DesktopShell> {
     return Theme(
       data: buildDesktopTheme(settings.settings, dark: dark),
       child: Scaffold(
+        key: _scaffoldKey,
         backgroundColor: p.background,
         drawer: mobileNav ? _DrawerMenu(items: _items, index: _index, onSelect: _select) : null,
         body: Row(
@@ -182,12 +184,12 @@ class _DesktopShellState extends State<DesktopShell> {
                   NavigationDestination(
                     icon: Icon(Icons.dashboard_outlined),
                     selectedIcon: Icon(Icons.dashboard_rounded),
-                    label: 'Início',
+                    label: 'Painel',
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.list_alt_outlined),
                     selectedIcon: Icon(Icons.list_alt_rounded),
-                    label: 'Extrato',
+                    label: 'Transações',
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.insights_outlined),
@@ -202,7 +204,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   NavigationDestination(
                     icon: Icon(Icons.settings_outlined),
                     selectedIcon: Icon(Icons.settings_rounded),
-                    label: 'Ajustes',
+                    label: 'Config.',
                   ),
                 ],
               )
