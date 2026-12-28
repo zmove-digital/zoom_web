@@ -11,3 +11,6 @@ android/.kotlin/
 android/key.properties
 android/app/*.jks
 ios/Pods/
+
+# Cloudflare Wrangler cache
+.wrangler/
