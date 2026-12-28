@@ -8,7 +8,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/supabase_config.dart';
 
 /// Estado do acesso ao ZOOM Web.
-enum WebAccessState { loading, signedOut, trial, active, expired, error }
+enum WebAccessState {
+  loading,
+  signedOut,
+  passwordRecovery,
+  trial,
+  active,
+  expired,
+  error,
+}
 
 /// Resultado da Edge Function `check-entitlement`.
 class WebEntitlement {
@@ -75,8 +83,15 @@ class WebEntitlementController extends ChangeNotifier {
       return;
     }
     _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
-      _,
+      AuthState data,
     ) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        _passwordRecoveryPending = true;
+        state = WebAccessState.passwordRecovery;
+        errorMessage = null;
+        notifyListeners();
+        return;
+      }
       unawaited(refresh());
     });
   }
@@ -99,6 +114,7 @@ class WebEntitlementController extends ChangeNotifier {
   String? errorMessage;
   bool busy = false;
   PixPayment? currentPix;
+  bool _passwordRecoveryPending = false;
 
   User? get user =>
       isPreview ? null : Supabase.instance.client.auth.currentUser;
@@ -124,6 +140,11 @@ class WebEntitlementController extends ChangeNotifier {
       state = preview == 'paywall'
           ? WebAccessState.expired
           : WebAccessState.active;
+      notifyListeners();
+      return;
+    }
+    if (_passwordRecoveryPending) {
+      state = WebAccessState.passwordRecovery;
       notifyListeners();
       return;
     }
@@ -207,7 +228,7 @@ class WebEntitlementController extends ChangeNotifier {
     }
   }
 
-  Future<String?> signInWithGoogle() async {
+    Future<String?> signInWithGoogle() async {
     try {
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
@@ -215,17 +236,56 @@ class WebEntitlementController extends ChangeNotifier {
       );
       return null;
     } catch (e) {
-      return 'Não foi possível entrar com Google: $e';
+      return 'N?o foi poss?vel entrar com Google: $e';
+    }
+  }
+
+  Future<String?> resetPassword({required String email}) async {
+    if (isPreview) {
+      return 'Recupera??o de senha indispon?vel no modo de pr?via.';
+    }
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: Uri.base.origin,
+      );
+      return null;
+    } on AuthException catch (e) {
+      return _friendlyAuthError(e.message);
+    } catch (e) {
+      return 'N?o foi poss?vel enviar o e-mail de recupera??o: $e';
+    }
+  }
+
+  Future<String?> updatePassword({required String newPassword}) async {
+    if (isPreview) return null;
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+      _passwordRecoveryPending = false;
+      await refresh();
+      return null;
+    } on AuthException catch (e) {
+      return _friendlyAuthError(e.message);
+    } catch (e) {
+      return 'N?o foi poss?vel atualizar a senha: $e';
     }
   }
 
   Future<void> signOut() async {
     if (isPreview) return;
+    _passwordRecoveryPending = false;
     await Supabase.instance.client.auth.signOut();
     currentPix = null;
     entitlement = null;
     state = WebAccessState.signedOut;
     notifyListeners();
+  }
+
+  Future<void> cancelPasswordRecovery() async {
+    _passwordRecoveryPending = false;
+    await signOut();
   }
 
   /// Gera um PIX de R$ 9,90 via Edge Function `create-pix-payment`.
@@ -268,7 +328,7 @@ class WebEntitlementController extends ChangeNotifier {
     return Map<String, dynamic>.from(decoded as Map);
   }
 
-  String _friendlyAuthError(String message) {
+    String _friendlyAuthError(String message) {
     final String lower = message.toLowerCase();
     if (lower.contains('invalid login credentials')) {
       return 'E-mail ou senha incorretos.';
@@ -277,10 +337,16 @@ class WebEntitlementController extends ChangeNotifier {
       return 'Confirme seu e-mail antes de entrar.';
     }
     if (lower.contains('user already registered')) {
-      return 'Este e-mail já tem conta. Faça login.';
+      return 'Este e-mail j? tem conta. Fa?a login.';
     }
     if (lower.contains('password should be at least')) {
       return 'A senha deve ter pelo menos 6 caracteres.';
+    }
+    if (lower.contains('same password')) {
+      return 'A nova senha deve ser diferente da senha atual.';
+    }
+    if (lower.contains('otp') && lower.contains('expired')) {
+      return 'O link de recupera??o expirou. Solicite um novo e-mail.';
     }
     return message;
   }

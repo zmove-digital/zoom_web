@@ -8,6 +8,7 @@ import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../screens/transactions/transactions_screen.dart';
 import '../../state/finance_controller.dart';
+import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../state/settings_controller.dart';
 import 'desktop_theme.dart';
 
@@ -725,10 +726,7 @@ class _PanelHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: <Widget>[
             Container(
               padding: const EdgeInsets.all(3),
@@ -755,48 +753,77 @@ class _PanelHeader extends StatelessWidget {
                 ],
               ),
             ),
-            InkWell(
-              onTap: () => settings.setHideBalance(!hidden),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: hidden
-                      ? DesktopPalette.purple.withValues(alpha: 0.16)
-                      : p.sidebar,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: hidden
-                        ? DesktopPalette.purple.withValues(alpha: 0.45)
-                        : p.border,
+            const SizedBox(width: 10),
+            Flexible(
+              child: InkWell(
+                onTap: () => settings.setHideBalance(!hidden),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      hidden
-                          ? Icons.visibility_off_rounded
-                          : Icons.visibility_rounded,
-                      size: 18,
-                      color: hidden ? DesktopPalette.purple : p.muted,
+                  decoration: BoxDecoration(
+                    color: hidden
+                        ? DesktopPalette.purple.withValues(alpha: 0.16)
+                        : p.sidebar,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: hidden
+                          ? DesktopPalette.purple.withValues(alpha: 0.45)
+                          : p.border,
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      hidden ? 'Mostrar valores' : 'Ocultar valores',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: hidden ? DesktopPalette.purple : p.text,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        hidden
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded,
+                        size: 18,
+                        color: hidden ? DesktopPalette.purple : p.muted,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          hidden ? 'Mostrar valores' : 'Ocultar valores',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: hidden ? DesktopPalette.purple : p.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 44,
+          child: FilledButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const TransactionEditorScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text('Novo Lan?amento'),
+            style: FilledButton.styleFrom(
+              backgroundColor: DesktopPalette.purple,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+            ),
+          ),
         ),
       ],
     );

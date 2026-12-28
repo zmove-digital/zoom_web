@@ -16,6 +16,7 @@ import 'web/web_auth_screen.dart';
 import 'web/web_entitlement_controller.dart';
 import 'web/web_paywall_screen.dart';
 import 'web/web_reminder_watcher.dart';
+import 'web/web_reset_password_screen.dart';
 
 class ZoomApp extends StatelessWidget {
   const ZoomApp({super.key});
@@ -54,6 +55,8 @@ class _Root extends StatelessWidget {
           return const _WebLoading();
         case WebAccessState.signedOut:
           return const WebAuthScreen();
+        case WebAccessState.passwordRecovery:
+          return const WebResetPasswordScreen();
         case WebAccessState.expired:
         case WebAccessState.error:
           return const WebPaywallScreen();

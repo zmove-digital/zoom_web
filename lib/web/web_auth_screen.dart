@@ -21,6 +21,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
   bool _obscure = true;
   bool _submitting = false;
   String? _message;
+  bool _messageIsError = true;
 
   @override
   void dispose() {
@@ -34,32 +35,152 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
     setState(() {
       _submitting = true;
       _message = null;
+      _messageIsError = true;
     });
     final WebEntitlementController controller =
         context.read<WebEntitlementController>();
-    final String? error =
-        _register
-            ? await controller.signUp(
-              email: _email.text,
-              password: _password.text,
-            )
-            : await controller.signIn(
-              email: _email.text,
-              password: _password.text,
-            );
+    final String? error = _register
+        ? await controller.signUp(
+            email: _email.text,
+            password: _password.text,
+          )
+        : await controller.signIn(
+            email: _email.text,
+            password: _password.text,
+          );
     if (!mounted) return;
     setState(() {
       _submitting = false;
       _message = error;
+      _messageIsError = error != null;
     });
   }
 
+  Future<void> _forgotPassword() async {
+    final String initialEmail = _email.text.trim();
+    final TextEditingController emailController =
+        TextEditingController(text: initialEmail);
+    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+    String? localError;
+    bool sending = false;
+
+    final bool? sent = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setLocal) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF141622),
+              title: const Text('Recuperar senha'),
+              content: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'Informe seu e-mail. Vamos enviar um link para voc? criar uma nova senha.',
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      autofocus: true,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: const InputDecoration(
+                        labelText: 'E-mail',
+                        prefixIcon: Icon(Icons.mail_outline),
+                      ),
+                      validator: (String? value) {
+                        if (value == null || !value.contains('@')) {
+                          return 'Informe um e-mail v?lido';
+                        }
+                        return null;
+                      },
+                    ),
+                    if (localError != null) ...<Widget>[
+                      const SizedBox(height: 10),
+                      Text(
+                        localError!,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed:
+                      sending ? null : () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: sending
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setLocal(() {
+                            sending = true;
+                            localError = null;
+                          });
+                          final String? error = await this
+                              .context
+                              .read<WebEntitlementController>()
+                              .resetPassword(email: emailController.text);
+                          if (!dialogContext.mounted) return;
+                          if (error != null) {
+                            setLocal(() {
+                              sending = false;
+                              localError = error;
+                            });
+                            return;
+                          }
+                          Navigator.of(dialogContext).pop(true);
+                        },
+                  child: sending
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Enviar link'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    emailController.dispose();
+    if (!mounted || sent != true) return;
+    setState(() {
+      _messageIsError = false;
+      _message =
+          'Enviamos um link de recupera??o para o seu e-mail. Abra o link para definir uma nova senha.';
+    });
+  }
+
+
   Future<void> _google() async {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _messageIsError = true;
+    });
     final String? error =
         await context.read<WebEntitlementController>().signInWithGoogle();
     if (!mounted) return;
-    if (error != null) setState(() => _message = error);
+    if (error != null) {
+      setState(() {
+        _message = error;
+        _messageIsError = true;
+      });
+    }
   }
 
   @override
@@ -152,18 +273,29 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                         },
                         onFieldSubmitted: (_) => _submit(),
                       ),
+                      if (!_register)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _submitting ? null : _forgotPassword,
+                            child: const Text('Esqueci minha senha!'),
+                          ),
+                        ),
                       if (_message != null) ...<Widget>[
                         const SizedBox(height: 14),
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.12),
+                            color: (_messageIsError ? Colors.red : Colors.green)
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             _message!,
-                            style: const TextStyle(
-                              color: Colors.redAccent,
+                            style: TextStyle(
+                              color: _messageIsError
+                                  ? Colors.redAccent
+                                  : Colors.greenAccent,
                               fontSize: 13,
                             ),
                           ),

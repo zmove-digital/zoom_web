@@ -41,11 +41,6 @@ class _DesktopShellState extends State<DesktopShell> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   bool _sidebarCollapsed = false;
 
-  void _changeMonth(int delta) {
-    setState(() {
-      _month = DateTime(_month.year, _month.month + delta);
-    });
-  }
 
   static final List<_DesktopNav> _items = <_DesktopNav>[
     _DesktopNav(
@@ -135,12 +130,6 @@ class _DesktopShellState extends State<DesktopShell> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _TopBar(
-          month: _month,
-          onPrev: () => _changeMonth(-1),
-          onNext: () => _changeMonth(1),
-          onToday: () => setState(() {
-            _month = DateTime(DateTime.now().year, DateTime.now().month);
-          }),
           showMenu: mobileNav,
           onOpenMenu: () => _scaffoldKey.currentState?.openDrawer(),
           showCollapse: fullSidebar,
@@ -516,10 +505,6 @@ class _SidebarItem extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   const _TopBar({
-    required this.month,
-    required this.onPrev,
-    required this.onNext,
-    required this.onToday,
     required this.showMenu,
     required this.onOpenMenu,
     required this.showCollapse,
@@ -527,10 +512,6 @@ class _TopBar extends StatelessWidget {
     required this.onToggleCollapse,
   });
 
-  final DateTime month;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-  final VoidCallback onToday;
   final bool showMenu;
   final VoidCallback onOpenMenu;
   final bool showCollapse;
@@ -544,7 +525,6 @@ class _TopBar extends StatelessWidget {
     final WebEntitlementController web = context.watch<WebEntitlementController>();
     final SettingsController settings = context.watch<SettingsController>();
     final String name = settings.settings.userName.trim();
-    final String label = _monthLabel(month);
 
     return Container(
       height: 68,
@@ -555,13 +535,24 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          if (showMenu)
+          if (showMenu) ...<Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/branding/logo.png',
+                width: 34,
+                height: 34,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 4),
             IconButton(
               onPressed: onOpenMenu,
               icon: const Icon(Icons.menu_rounded),
               color: p.muted,
-            )
-          else if (showCollapse)
+              tooltip: 'Menu',
+            ),
+          ] else if (showCollapse)
             IconButton(
               onPressed: onToggleCollapse,
               icon: Icon(
@@ -575,51 +566,10 @@ class _TopBar extends StatelessWidget {
           else
             const SizedBox(width: 36),
           const Spacer(),
-          Container(
-            decoration: BoxDecoration(
-              color: p.sidebar,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: p.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                IconButton(
-                  onPressed: onPrev,
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  color: p.muted,
-                  tooltip: 'Mês anterior',
-                  visualDensity: VisualDensity.compact,
-                ),
-                InkWell(
-                  onTap: onToday,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: p.text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: onNext,
-                  icon: const Icon(Icons.chevron_right_rounded),
-                  color: p.muted,
-                  tooltip: 'Próximo mês',
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
           PopupMenuButton<String>(
             tooltip: settings.settings.profileImagePath != null &&
                     settings.settings.profileImagePath!.isNotEmpty
-                ? 'Foto de perfil enviada (PNG, JPG, WEBP) • Clique para trocar'
+                ? 'Foto de perfil enviada (PNG, JPG, WEBP) ? Clique para trocar'
                 : 'Clique para enviar uma foto de perfil (PNG, JPG, WEBP)',
             offset: const Offset(0, 48),
             color: p.card,
@@ -676,8 +626,8 @@ class _TopBar extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       web.inPreview
-                          ? 'Modo prévia (sem login)'
-                          : (web.user?.email ?? 'Não conectada'),
+                          ? 'Modo pr?via (sem login)'
+                          : (web.user?.email ?? 'N?o conectada'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: p.muted,
                       ),
@@ -715,7 +665,7 @@ class _TopBar extends StatelessWidget {
                   dense: true,
                   leading: Icon(Icons.settings_outlined,
                       color: p.muted, size: 20),
-                  title: const Text('Configurações'),
+                  title: const Text('Configura??es'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -760,24 +710,6 @@ class _TopBar extends StatelessWidget {
       ),
     );
   }
-
-  static String _monthLabel(DateTime month) {
-    const List<String> names = <String>[
-      'Janeiro',
-      'Fevereiro',
-      'Março',
-      'Abril',
-      'Maio',
-      'Junho',
-      'Julho',
-      'Agosto',
-      'Setembro',
-      'Outubro',
-      'Novembro',
-      'Dezembro',
-    ];
-    return '${names[(month.month - 1).clamp(0, 11)]} ${month.year}';
-  }
 }
 
 class _DrawerMenu extends StatelessWidget {
@@ -805,20 +737,13 @@ class _DrawerMenu extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: <Widget>[
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: DesktopPalette.purple.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Z',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: DesktopPalette.purple,
-                        fontWeight: FontWeight.w900,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/branding/logo.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -853,7 +778,7 @@ class _DrawerMenu extends StatelessWidget {
   }
 }
 
-/// Central de ajuda com orientações sobre dados locais e backup.
+/// Central de ajuda com orienta??es sobre dados locais e backup.
 class _HelpScreen extends StatelessWidget {
   const _HelpScreen();
 
@@ -861,58 +786,70 @@ class _HelpScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DesktopPaletteData p = DesktopPalette.of(context);
-    const List<(String, String)> topics = <(String, String)>[
-      ('Onde ficam meus dados?',
-          'Todos os lançamentos ficam apenas neste navegador (IndexedDB). Nada é enviado para servidores financeiros.'),
-      ('Como faço backup?',
-          'Em Configurações → Backup dos dados → Executar backup agora. Guarde o arquivo JSON em local seguro.'),
-      ('Posso usar no celular?',
-          'Sim. Baixe o backup neste navegador e restaure no app usando a mesma opção de restauração.'),
-      ('Como troco tema e cores?',
-          'Em Configurações → Aparência você personaliza tema, cores, opacidade e tamanho da fonte.'),
+    const List<(String, String)> faqs = <(String, String)>[
+      ('Onde meus dados ficam?',
+          'Os dados ficam apenas no seu navegador/dispositivo (armazenamento local). Nada ? enviado para servidores, exceto o login para validar sua assinatura.'),
+      ('Como fa?o backup?',
+          'Em Configura??es ? Backup dos dados ? Executar backup agora. Guarde o arquivo JSON em local seguro.'),
+      ('Posso usar o mesmo backup no celular?',
+          'Sim. Baixe o backup neste navegador e restaure no app usando a mesma op??o de restaura??o.'),
+      ('O que acontece se eu limpar os dados do navegador?',
+          'Os dados locais s?o apagados. Por isso, mantenha backups regulares em local seguro.'),
     ];
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: <Widget>[
-        Text(
-          'Central de ajuda',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            color: p.text,
-            fontWeight: FontWeight.w700,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(28),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Central de ajuda',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'D?vidas r?pidas sobre o ZOOM na web.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+              ),
+              const SizedBox(height: 20),
+              for (final (String q, String a) in faqs)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: p.card,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        q,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: p.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        a,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: p.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
-        const SizedBox(height: 20),
-        for (final (String title, String body) in topics) ...<Widget>[
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: p.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: p.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: p.text,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  body,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: p.muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
