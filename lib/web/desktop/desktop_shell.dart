@@ -38,6 +38,7 @@ class _DesktopNav {
 class _DesktopShellState extends State<DesktopShell> {
   int _index = 0;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  bool _sidebarCollapsed = false;
 
   void _changeMonth(int delta) {
     setState(() {
@@ -122,9 +123,11 @@ class _DesktopShellState extends State<DesktopShell> {
     final DesktopPaletteData p =
         dark ? DesktopPalette.dark : DesktopPalette.light;
     final double width = MediaQuery.sizeOf(context).width;
-    final bool fullSidebar = width >= 1040;
     final bool railSidebar = width >= 680 && width < 1040;
     final bool mobileNav = width < 680;
+    final bool fullSidebar = width >= 1040;
+    final bool showSidebar = !mobileNav;
+    final bool compactSidebar = railSidebar || (fullSidebar && _sidebarCollapsed);
     final _DesktopNav current = _items[_index];
 
     final Widget mainContent = Column(
@@ -139,6 +142,9 @@ class _DesktopShellState extends State<DesktopShell> {
           }),
           showMenu: mobileNav,
           onOpenMenu: () => Scaffold.of(context).openDrawer(),
+          showCollapse: fullSidebar,
+          collapsed: _sidebarCollapsed,
+          onToggleCollapse: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
         ),
         Expanded(
           child: current.builder(_month, (DateTime m) => setState(() => _month = m)),
@@ -153,21 +159,17 @@ class _DesktopShellState extends State<DesktopShell> {
         drawer: mobileNav ? _DrawerMenu(items: _items, index: _index, onSelect: _select) : null,
         body: Row(
           children: <Widget>[
-            if (fullSidebar)
+            if (showSidebar)
               _Sidebar(
                 items: _items,
                 index: _index,
                 onSelect: _select,
                 onNew: _newTransaction,
-                compact: false,
-              )
-            else if (railSidebar)
-              _Sidebar(
-                items: _items,
-                index: _index,
-                onSelect: _select,
-                onNew: _newTransaction,
-                compact: true,
+                compact: compactSidebar,
+                showCollapseButton: fullSidebar,
+                collapsed: _sidebarCollapsed,
+                onToggleCollapse: () =>
+                    setState(() => _sidebarCollapsed = !_sidebarCollapsed),
               ),
             Expanded(child: mainContent),
           ],
@@ -246,6 +248,9 @@ class _Sidebar extends StatelessWidget {
     required this.onSelect,
     required this.onNew,
     required this.compact,
+    required this.showCollapseButton,
+    required this.collapsed,
+    required this.onToggleCollapse,
   });
 
   final List<_DesktopNav> items;
@@ -253,6 +258,9 @@ class _Sidebar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VoidCallback onNew;
   final bool compact;
+  final bool showCollapseButton;
+  final bool collapsed;
+  final VoidCallback onToggleCollapse;
 
   @override
   Widget build(BuildContext context) {
@@ -365,6 +373,54 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ),
+          if (showCollapseButton)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
+              child: Tooltip(
+                message: collapsed ? 'Expandir menu' : 'Recolher menu',
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onToggleCollapse,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 0 : 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: compact
+                            ? MainAxisAlignment.center
+                            : MainAxisAlignment.start,
+                        children: <Widget>[
+                          Icon(
+                            collapsed
+                                ? Icons.chevron_right_rounded
+                                : Icons.chevron_left_rounded,
+                            size: 20,
+                            color: p.muted,
+                          ),
+                          if (!compact) ...<Widget>[
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Recolher menu',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: p.muted,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 18, vertical: 14),
             child: compact
@@ -464,6 +520,9 @@ class _TopBar extends StatelessWidget {
     required this.onToday,
     required this.showMenu,
     required this.onOpenMenu,
+    required this.showCollapse,
+    required this.collapsed,
+    required this.onToggleCollapse,
   });
 
   final DateTime month;
@@ -472,6 +531,9 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onToday;
   final bool showMenu;
   final VoidCallback onOpenMenu;
+  final bool showCollapse;
+  final bool collapsed;
+  final VoidCallback onToggleCollapse;
 
   @override
   Widget build(BuildContext context) {
@@ -496,6 +558,17 @@ class _TopBar extends StatelessWidget {
               onPressed: onOpenMenu,
               icon: const Icon(Icons.menu_rounded),
               color: p.muted,
+            )
+          else if (showCollapse)
+            IconButton(
+              onPressed: onToggleCollapse,
+              icon: Icon(
+                collapsed
+                    ? Icons.keyboard_double_arrow_right_rounded
+                    : Icons.keyboard_double_arrow_left_rounded,
+              ),
+              color: p.muted,
+              tooltip: collapsed ? 'Expandir menu' : 'Recolher menu',
             )
           else
             const SizedBox(width: 36),
