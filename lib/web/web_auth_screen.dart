@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/constants.dart';
 import 'web_entitlement_controller.dart';
 
 /// Tela de login/cadastro do ZOOM Web (Supabase Auth).
@@ -103,15 +102,6 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                             ),
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        AppInfo.appName,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       Text(
                         '7 dias grátis para testar. Depois, R\$ 9,90/mês via PIX.',
                         textAlign: TextAlign.center,
