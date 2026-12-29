@@ -59,7 +59,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       ),
     );
     if (value != null && mounted) {
-      context.read<FinanceController>().setBudget(category.id, value, _month);
+      await context.read<FinanceController>().setBudget(category.id, value, _month);
     }
   }
 

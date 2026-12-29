@@ -5,7 +5,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../core/utils/formatters.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import '../data/models/category.dart';
 import '../data/models/transaction.dart';
 import '../state/finance_controller.dart';
@@ -428,7 +427,6 @@ class PdfReportService {
 
     // Calcula o ângulo de cada setor (360 graus total)
     // Cada setor ocupa proportionalmente o seu valor sobre o total
-    final double totalAngulo = 360.0;
 
     // Constrói os setores do gráfico
     final List<pw.Widget> sectorWidgets = <pw.Widget>[];
@@ -457,7 +455,7 @@ class PdfReportService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: <pw.Widget>[
                 pw.Text(
-                  '${entry.key}',
+                  entry.key,
                   style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                 ),
                 pw.Text(
@@ -499,7 +497,7 @@ class PdfReportService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: <pw.Widget>[
                 pw.Text(
-                  '${outrasLabel}',
+                  outrasLabel,
                   style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                 ),
                 pw.Text(

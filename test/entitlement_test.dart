@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/services/entitlement_service.dart';
 import 'package:zoom/services/purchase_gateway.dart';
 import 'package:zoom/state/settings_controller.dart';
@@ -81,7 +82,7 @@ void main() {
   Future<void> build({bool enforce = true}) async {
     now = DateTime(2026, 1, 1, 12);
     db = LocalDatabase.inMemory();
-    settings = SettingsController(db);
+    settings = SettingsController(DataStorePort.local(db));
     settings.completeOnboarding(
       name: 'Teste',
       currencyCode: 'BRL',

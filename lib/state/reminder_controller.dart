@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
-import '../core/storage/storage_service.dart';
 import '../data/models/reminder.dart';
+import '../data/sync/data_store_port.dart';
 
 typedef ReminderScheduler = Future<void> Function(List<Reminder> reminders);
 
 class ReminderController extends ChangeNotifier {
-  ReminderController(this._db) {
-    reminders = _db.listOf(DbKeys.reminders).map(Reminder.fromJson).toList();
+  ReminderController(this._store) {
+    _load(notify: false);
   }
 
-  final StorageService _db;
-  late List<Reminder> reminders;
+  final DataStorePort _store;
+  List<Reminder> reminders = <Reminder>[];
   ReminderScheduler? scheduler;
+
+  void _load({bool notify = true}) {
+    reminders = _store.listOf(DbKeys.reminders).map(Reminder.fromJson).toList();
+    if (notify) notifyListeners();
+  }
 
   List<Reminder> get upcoming {
     final List<Reminder> list = List<Reminder>.from(reminders)
@@ -23,39 +28,41 @@ class ReminderController extends ChangeNotifier {
 
   int get activeCount => reminders.where((Reminder r) => r.enabled).length;
 
-  void add(Reminder r) {
+  Future<void> add(Reminder r) async {
     reminders.add(r);
-    _persist();
+    await _persist();
     notifyListeners();
-    _reschedule();
+    await _reschedule();
   }
 
-  void update(Reminder r) {
+  Future<void> update(Reminder r) async {
     final int index = reminders.indexWhere((Reminder e) => e.id == r.id);
     if (index >= 0) {
       reminders[index] = r;
-      _persist();
+      await _persist();
       notifyListeners();
-      _reschedule();
+      await _reschedule();
     }
   }
 
-  void toggle(Reminder r, bool enabled) {
-    update(r.copyWith(enabled: enabled));
+  Future<void> toggle(Reminder r, bool enabled) {
+    return update(r.copyWith(enabled: enabled));
   }
 
-  void delete(String id) {
+  Future<void> delete(String id) async {
+    final Set<String> before = reminders.map((Reminder r) => r.id).toSet();
     reminders.removeWhere((Reminder r) => r.id == id);
-    _persist();
+    await _persist(previousIds: before);
     notifyListeners();
-    _reschedule();
+    await _reschedule();
   }
 
-  void replaceAll(List<Reminder> value) {
+  Future<void> replaceAll(List<Reminder> value) async {
+    final Set<String> before = reminders.map((Reminder r) => r.id).toSet();
     reminders = value;
-    _persist();
+    await _persist(previousIds: before);
     notifyListeners();
-    _reschedule();
+    await _reschedule();
   }
 
   Future<void> rescheduleAll() => _reschedule();
@@ -66,14 +73,12 @@ class ReminderController extends ChangeNotifier {
     }
   }
 
-  void _persist() => _db.setList(
-    DbKeys.reminders,
-    reminders.map((Reminder e) => e.toJson()).toList(),
-  );
+  Future<void> _persist({Set<String>? previousIds}) => _store.setListDiff(
+        DbKeys.reminders,
+        reminders.map((Reminder e) => e.toJson()).toList(),
+        previousIds: previousIds ?? reminders.map((Reminder e) => e.id).toSet(),
+      );
 
-  void reload() {
-    reminders = _db.listOf(DbKeys.reminders).map(Reminder.fromJson).toList();
-    notifyListeners();
-    _reschedule();
-  }
+  void reload() => _load();
+  void reloadFromStore() => _load();
 }

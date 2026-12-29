@@ -26,7 +26,7 @@ class _AccountTransferScreenState extends State<AccountTransferScreen> {
     super.dispose();
   }
 
-  void _save(FinanceController finance) {
+    Future<void> _save(FinanceController finance) async {
     final double amount = Money.round2(Money.parse(_amount.text));
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -44,13 +44,15 @@ class _AccountTransferScreenState extends State<AccountTransferScreen> {
       );
       return;
     }
-    if (!finance.transferBetweenAccounts(
+    final bool ok = await finance.transferBetweenAccounts(
       fromAccountId: fromAccountId,
       toAccountId: toAccountId,
       amount: amount,
-    )) {
+    );
+    if (!mounted) return;
+    if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível fazer a transferência')),
+        const SnackBar(content: Text('N?o foi poss?vel fazer a transfer?ncia')),
       );
       return;
     }

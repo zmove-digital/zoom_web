@@ -70,7 +70,7 @@ class _LockScreenState extends State<LockScreen> {
     final SettingsController settings = context.read<SettingsController>();
     if (settings.pinLocked) return;
 
-    if (_controller.text == settings.settings.pin) {
+    if (settings.settings.verifyPin(_controller.text)) {
       settings.clearPinAttempts();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => const AppShell()),

@@ -1,3 +1,5 @@
+import '../../services/pin_hash.dart';
+
 enum AppThemeMode { system, light, dark }
 
 AppThemeMode appThemeModeFromName(String? name) {
@@ -36,6 +38,8 @@ class AppSettings {
     this.lastBackupAt,
     this.pinEnabled = false,
     this.pin = '',
+    this.pinHash = '',
+    this.pinSalt = '',
     this.pinAttempts = 0,
     this.pinLockedUntil,
     this.hideBalance = false,
@@ -67,10 +71,21 @@ class AppSettings {
   DateTime? lastBackupAt;
   bool pinEnabled;
   String pin;
+  String pinHash;
+  String pinSalt;
   int pinAttempts;
   DateTime? pinLockedUntil;
   bool hideBalance;
   String? profileImagePath;
+
+  /// Valida o PIN usando hash com salt (quando sincronizado) ou o PIN local
+  /// legado (quando ainda não houve migração para o formato seguro).
+  bool verifyPin(String candidate) {
+    if (pinHash.isNotEmpty && pinSalt.isNotEmpty) {
+      return PinHash.verify(candidate, pinSalt, pinHash);
+    }
+    return pin.isNotEmpty && candidate == pin;
+  }
 
   AppSettings copyWith({
     bool? onboardingDone,
@@ -80,6 +95,7 @@ class AppSettings {
     String? seedColorHex,
     String? accentColorHex,
     Object? backgroundImagePath = _unset,
+    Object? profileImagePath = _unset,
     double? backgroundOpacity,
     double? cardOpacity,
     double? fontScale,
@@ -98,8 +114,9 @@ class AppSettings {
     int? overdueReminderMinute,
     Object? lastBackupAt = _unset,
     bool? pinEnabled,
-    String? profileImagePath,
     String? pin,
+    String? pinHash,
+    String? pinSalt,
     int? pinAttempts,
     Object? pinLockedUntil = _unset,
     bool? hideBalance,
@@ -116,7 +133,7 @@ class AppSettings {
           : backgroundImagePath as String?,
       profileImagePath: profileImagePath == _unset
           ? this.profileImagePath
-          : profileImagePath,
+          : profileImagePath as String?,
       backgroundOpacity: backgroundOpacity ?? this.backgroundOpacity,
       cardOpacity: cardOpacity ?? this.cardOpacity,
       fontScale: fontScale ?? this.fontScale,
@@ -143,6 +160,8 @@ class AppSettings {
           lastBackupAt == _unset ? this.lastBackupAt : lastBackupAt as DateTime?,
       pinEnabled: pinEnabled ?? this.pinEnabled,
       pin: pin ?? this.pin,
+      pinHash: pinHash ?? this.pinHash,
+      pinSalt: pinSalt ?? this.pinSalt,
       pinAttempts: pinAttempts ?? this.pinAttempts,
       pinLockedUntil: pinLockedUntil == _unset
           ? this.pinLockedUntil
@@ -179,6 +198,8 @@ class AppSettings {
         'lastBackupAt': lastBackupAt?.toIso8601String(),
         'pinEnabled': pinEnabled,
         'pin': pin,
+        'pinHash': pinHash,
+        'pinSalt': pinSalt,
         'pinAttempts': pinAttempts,
         'pinLockedUntil': pinLockedUntil?.toIso8601String(),
         'hideBalance': hideBalance,

@@ -114,7 +114,7 @@ class GoalsScreen extends StatelessWidget {
       ),
     );
     if (result != null && result.$1 > 0 && context.mounted) {
-      finance.contributeToGoal(goal.id, result.$2, result.$1);
+      await finance.contributeToGoal(goal.id, result.$2, result.$1);
     }
   }
 
@@ -285,7 +285,7 @@ class _GoalEditorState extends State<_GoalEditor> {
     if (picked != null) setState(() => _deadline = picked);
   }
 
-  void _save() {
+  Future<void> _save() async {
     final FinanceController finance = context.read<FinanceController>();
     final String name = _name.text.trim();
     final double target = Money.round2(Money.parse(_target.text));
@@ -296,7 +296,7 @@ class _GoalEditorState extends State<_GoalEditor> {
       return;
     }
     if (widget.goal == null) {
-      finance.addGoal(
+      await finance.addGoal(
         Goal(
           id: newId(),
           name: name,
@@ -307,7 +307,7 @@ class _GoalEditorState extends State<_GoalEditor> {
         ),
       );
     } else {
-      finance.updateGoal(
+      await finance.updateGoal(
         widget.goal!.copyWith(
           name: name,
           targetAmount: target,
@@ -414,18 +414,19 @@ class _GoalEditorState extends State<_GoalEditor> {
               children: <Widget>[
                 if (widget.goal != null)
                   IconButton.filledTonal(
-                    onPressed: () {
-                      context.read<FinanceController>().deleteGoal(
-                            widget.goal!.id,
-                          );
-                      Navigator.of(context).pop();
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      await context.read<FinanceController>().deleteGoal(
+                        widget.goal!.id,
+                      );
+                      if (mounted) navigator.pop();
                     },
                     icon: const Icon(Icons.delete_outline),
                   ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _save,
+                    onPressed: () { _save(); },
                     child: const Text('Salvar'),
                   ),
                 ),

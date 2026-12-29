@@ -4,6 +4,7 @@ import 'package:zoom/data/models/account.dart';
 import 'package:zoom/data/models/category.dart';
 import 'package:zoom/data/repositories/seed_data.dart';
 import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 
 void main() {
@@ -126,7 +127,7 @@ void main() {
       ],
     );
 
-    final FinanceController finance = FinanceController(db);
+    final FinanceController finance = FinanceController(DataStorePort.local(db));
 
     Category byId(String id) =>
         finance.categories.firstWhere((c) => c.id == id);

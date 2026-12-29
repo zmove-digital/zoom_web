@@ -100,7 +100,7 @@ class _AgendaEditorScreenState extends State<AgendaEditorScreen> {
     }
   }
 
-  void _save() {
+  Future<void> _save() async {
     final AgendaController controller = context.read<AgendaController>();
     if (_title.text.trim().isEmpty && _content.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -117,9 +117,9 @@ class _AgendaEditorScreenState extends State<AgendaEditorScreen> {
         ..colorHex = _colorHex
         ..tags = _tags
         ..rating = _rating;
-      controller.add(entry);
+      await controller.add(entry);
     } else {
-      controller.update(
+      await controller.update(
         widget.existing!.copyWith(
           date: _date,
           title: _title.text.trim(),
@@ -152,7 +152,7 @@ class _AgendaEditorScreenState extends State<AgendaEditorScreen> {
               icon: const Icon(Icons.delete_outline),
             ),
           IconButton(
-            onPressed: _save,
+            onPressed: () { _save(); },
             icon: const Icon(Icons.check),
             tooltip: 'Salvar',
           ),
@@ -307,7 +307,7 @@ class _AgendaEditorScreenState extends State<AgendaEditorScreen> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _save,
+              onPressed: () { _save(); },
               icon: const Icon(Icons.save_outlined),
               label: const Text('Salvar anotação'),
             ),

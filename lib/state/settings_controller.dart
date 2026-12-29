@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
-import '../core/storage/storage_service.dart';
 import '../data/models/app_settings.dart';
+import '../data/sync/data_store_port.dart';
+import '../services/pin_hash.dart';
 
 class SettingsController extends ChangeNotifier {
-  SettingsController(this._db) {
-    final Map<String, dynamic> stored = _db.mapOf(DbKeys.settings);
-    settings = stored.isEmpty ? AppSettings() : AppSettings.fromJson(stored);
+  SettingsController(this._store) {
+    _loadFromStore(notify: false);
   }
 
-  final StorageService _db;
-  late AppSettings settings;
+  final DataStorePort _store;
+  AppSettings settings = AppSettings();
+
+  void _loadFromStore({bool notify = true}) {
+    final Map<String, dynamic> stored = _store.mapOf(DbKeys.settings);
+    settings = stored.isEmpty ? AppSettings() : AppSettings.fromJson(stored);
+    if (notify) notifyListeners();
+  }
 
   String get currencySymbol =>
       kCurrencySymbols[settings.currencyCode] ?? settings.currencyCode;
@@ -27,18 +33,18 @@ class SettingsController extends ChangeNotifier {
     }
   }
 
-  void update(AppSettings Function(AppSettings) mutate) {
+  Future<void> update(AppSettings Function(AppSettings) mutate) async {
     settings = mutate(settings);
-    _db.setMap(DbKeys.settings, settings.toJson());
+    await _store.setMap(DbKeys.settings, settings.toJson());
     notifyListeners();
   }
 
-  void completeOnboarding({
+  Future<void> completeOnboarding({
     required String name,
     required String currencyCode,
     required String backupEmail,
   }) {
-    update(
+    return update(
       (AppSettings s) => s.copyWith(
         onboardingDone: true,
         userName: name.trim(),
@@ -48,38 +54,38 @@ class SettingsController extends ChangeNotifier {
     );
   }
 
-  void setThemeMode(AppThemeMode mode) =>
+  Future<void> setThemeMode(AppThemeMode mode) =>
       update((AppSettings s) => s.copyWith(themeMode: mode));
 
-  void setSeedColor(String hex) =>
+  Future<void> setSeedColor(String hex) =>
       update((AppSettings s) => s.copyWith(seedColorHex: hex));
 
-  void setAccentColor(String hex) =>
+  Future<void> setAccentColor(String hex) =>
       update((AppSettings s) => s.copyWith(accentColorHex: hex));
 
-  void setBackgroundImage(String? path) =>
+  Future<void> setBackgroundImage(String? path) =>
       update((AppSettings s) => s.copyWith(backgroundImagePath: path));
 
-  void setProfileImage(String? path) =>
+  Future<void> setProfileImage(String? path) =>
       update((AppSettings s) => s.copyWith(profileImagePath: path));
 
-  void setBackgroundOpacity(double value) =>
+  Future<void> setBackgroundOpacity(double value) =>
       update((AppSettings s) => s.copyWith(backgroundOpacity: value));
 
-  void setCardOpacity(double value) =>
+  Future<void> setCardOpacity(double value) =>
       update((AppSettings s) => s.copyWith(cardOpacity: value));
 
-  void setFontScale(double value) =>
+  Future<void> setFontScale(double value) =>
       update((AppSettings s) => s.copyWith(fontScale: value));
 
-  void setRoundedCards(bool value) =>
+  Future<void> setRoundedCards(bool value) =>
       update((AppSettings s) => s.copyWith(useRoundedCards: value));
 
-  /// Volta a aparência original (tema, cores, fonte, opacidade) sem apagar
-  /// dados financeiros, preferências pessoais, e-mail, moeda ou PIN.
-  void resetAppearance() {
+  /// Volta a apar?ncia original (tema, cores, fonte, opacidade) sem apagar
+  /// dados financeiros, prefer?ncias pessoais, e-mail, moeda ou PIN.
+  Future<void> resetAppearance() {
     final AppSettings original = AppSettings();
-    update(
+    return update(
       (AppSettings s) => s.copyWith(
         themeMode: original.themeMode,
         seedColorHex: original.seedColorHex,
@@ -94,51 +100,60 @@ class SettingsController extends ChangeNotifier {
     );
   }
 
-  void setSoundEnabled(bool value) =>
+  Future<void> setSoundEnabled(bool value) =>
       update((AppSettings s) => s.copyWith(soundEnabled: value));
 
-  void setTapSound(String? path) =>
+  Future<void> setTapSound(String? path) =>
       update((AppSettings s) => s.copyWith(tapSoundPath: path));
 
-  void setNotificationSound(String? path) =>
+  Future<void> setNotificationSound(String? path) =>
       update((AppSettings s) => s.copyWith(notificationSoundPath: path));
 
-  void setHaptics(bool value) =>
+  Future<void> setHaptics(bool value) =>
       update((AppSettings s) => s.copyWith(hapticsEnabled: value));
 
-  void setNotificationsEnabled(bool value) =>
+  Future<void> setNotificationsEnabled(bool value) =>
       update((AppSettings s) => s.copyWith(notificationsEnabled: value));
 
-  void setBackupEmail(String email) =>
+  Future<void> setBackupEmail(String email) =>
       update((AppSettings s) => s.copyWith(backupEmail: email.trim()));
 
-  void setBackupReminder({bool? enabled, int? hour, int? minute}) => update(
-    (AppSettings s) => s.copyWith(
-      backupReminderEnabled: enabled,
-      backupReminderHour: hour,
-      backupReminderMinute: minute,
-    ),
-  );
+  Future<void> setBackupReminder({bool? enabled, int? hour, int? minute}) =>
+      update(
+        (AppSettings s) => s.copyWith(
+          backupReminderEnabled: enabled,
+          backupReminderHour: hour,
+          backupReminderMinute: minute,
+        ),
+      );
 
-  void setOverdueReminder({bool? enabled, int? hour, int? minute}) => update(
-    (AppSettings s) => s.copyWith(
-      overdueReminderEnabled: enabled,
-      overdueReminderHour: hour,
-      overdueReminderMinute: minute,
-    ),
-  );
+  Future<void> setOverdueReminder({bool? enabled, int? hour, int? minute}) =>
+      update(
+        (AppSettings s) => s.copyWith(
+          overdueReminderEnabled: enabled,
+          overdueReminderHour: hour,
+          overdueReminderMinute: minute,
+        ),
+      );
 
-  void markBackupDone() =>
+  Future<void> markBackupDone() =>
       update((AppSettings s) => s.copyWith(lastBackupAt: DateTime.now()));
 
-  void setPin({required bool enabled, String? pin}) => update(
-    (AppSettings s) => s.copyWith(
-      pinEnabled: enabled,
-      pin: pin,
-      pinAttempts: 0,
-      pinLockedUntil: null,
-    ),
-  );
+  Future<void> setPin({required bool enabled, String? pin}) {
+    final String nextPin = pin ?? '';
+    final String salt = nextPin.isEmpty ? '' : PinHash.newSalt();
+    final String hash = nextPin.isEmpty ? '' : PinHash.hash(nextPin, salt);
+    return update(
+      (AppSettings s) => s.copyWith(
+        pinEnabled: enabled,
+        pin: nextPin,
+        pinHash: hash,
+        pinSalt: salt,
+        pinAttempts: 0,
+        pinLockedUntil: null,
+      ),
+    );
+  }
 
   bool get pinLocked {
     final DateTime? until = settings.pinLockedUntil;
@@ -152,36 +167,35 @@ class SettingsController extends ChangeNotifier {
     return remaining.isNegative ? Duration.zero : remaining;
   }
 
-  void registerFailedPinAttempt() {
+  Future<void> registerFailedPinAttempt() {
     final int next = settings.pinAttempts + 1;
     if (next >= SecurityRules.maxPinAttempts) {
-      update(
+      return update(
         (AppSettings s) => s.copyWith(
           pinAttempts: 0,
           pinLockedUntil: DateTime.now().add(SecurityRules.pinLockout),
         ),
       );
-    } else {
-      update((AppSettings s) => s.copyWith(pinAttempts: next));
     }
+    return update((AppSettings s) => s.copyWith(pinAttempts: next));
   }
 
-  void clearPinAttempts() => update(
-    (AppSettings s) => s.copyWith(pinAttempts: 0, pinLockedUntil: null),
-  );
+  Future<void> clearPinAttempts() => update(
+        (AppSettings s) => s.copyWith(pinAttempts: 0, pinLockedUntil: null),
+      );
 
-  void setCurrency(String code) =>
+  Future<void> setCurrency(String code) =>
       update((AppSettings s) => s.copyWith(currencyCode: code));
 
-  void setUserName(String name) =>
+  Future<void> setUserName(String name) =>
       update((AppSettings s) => s.copyWith(userName: name.trim()));
 
-  void setHideBalance(bool value) =>
+  Future<void> setHideBalance(bool value) =>
       update((AppSettings s) => s.copyWith(hideBalance: value));
 
   void reload() {
-    final Map<String, dynamic> stored = _db.mapOf(DbKeys.settings);
-    settings = stored.isEmpty ? AppSettings() : AppSettings.fromJson(stored);
-    notifyListeners();
+    _loadFromStore();
   }
+
+  void reloadFromStore() => _loadFromStore();
 }

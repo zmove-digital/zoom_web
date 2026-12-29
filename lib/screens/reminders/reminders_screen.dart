@@ -410,9 +410,9 @@ class _ReminderEditorState extends State<_ReminderEditor> {
     );
 
     if (widget.reminder == null) {
-      controller.add(reminder);
+      await controller.add(reminder);
     } else {
-      controller.update(reminder);
+      await controller.update(reminder);
     }
 
     if (settings.settings.notificationsEnabled) {
@@ -570,7 +570,7 @@ class _ReminderEditorState extends State<_ReminderEditor> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _save,
+                    onPressed: () { _save(); },
                     child: const Text('Salvar lembrete'),
                   ),
                 ),

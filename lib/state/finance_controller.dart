@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
-import '../core/storage/storage_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/id_generator.dart';
 import '../data/models/account.dart';
@@ -10,15 +11,27 @@ import '../data/models/category.dart';
 import '../data/models/goal.dart';
 import '../data/models/transaction.dart';
 import '../data/repositories/seed_data.dart';
+import '../data/sync/data_store_port.dart';
 
 class FinanceController extends ChangeNotifier {
-  FinanceController(this._db) {
+  FinanceController(this._store) {
+    _loadFromStore(notify: false);
+  }
+
+  final DataStorePort _store;
+  List<Transaction> transactions = <Transaction>[];
+  List<Category> categories = <Category>[];
+  List<Budget> budgets = <Budget>[];
+  List<Goal> goals = <Goal>[];
+  List<Account> accounts = <Account>[];
+
+  void _loadFromStore({bool notify = true}) {
     transactions =
-        _db.listOf(DbKeys.transactions).map(Transaction.fromJson).toList();
-    categories = _db.listOf(DbKeys.categories).map(Category.fromJson).toList();
-    budgets = _db.listOf(DbKeys.budgets).map(Budget.fromJson).toList();
-    goals = _db.listOf(DbKeys.goals).map(Goal.fromJson).toList();
-    accounts = _db.listOf(DbKeys.accounts).map(Account.fromJson).toList();
+        _store.listOf(DbKeys.transactions).map(Transaction.fromJson).toList();
+    categories = _store.listOf(DbKeys.categories).map(Category.fromJson).toList();
+    budgets = _store.listOf(DbKeys.budgets).map(Budget.fromJson).toList();
+    goals = _store.listOf(DbKeys.goals).map(Goal.fromJson).toList();
+    accounts = _store.listOf(DbKeys.accounts).map(Account.fromJson).toList();
 
     if (categories.isEmpty) {
       categories = SeedData.defaultCategories();
@@ -32,14 +45,8 @@ class FinanceController extends ChangeNotifier {
     _standardizeDefaults();
     _migrateLegacySettlement();
     _migrateGoalContributions();
+    if (notify) notifyListeners();
   }
-
-  final StorageService _db;
-  late List<Transaction> transactions;
-  late List<Category> categories;
-  late List<Budget> budgets;
-  late List<Goal> goals;
-  late List<Account> accounts;
 
   String get currencySymbol => kCurrencySymbols['BRL'] ?? 'R\$';
 
@@ -222,11 +229,11 @@ class FinanceController extends ChangeNotifier {
 
   /// [repeatCount] = quantos lançamentos a série tem ao todo (o primeiro
   /// incluído). `null` mantém o horizonte padrão de [recurrenceHorizonMonths].
-  void addTransaction(
+  Future<void> addTransaction(
     Transaction t, {
     RecurrencePeriod? repeat,
     int? repeatCount,
-  }) {
+  }) async {
     if (repeat == null) {
       transactions.add(t);
     } else {
@@ -244,11 +251,11 @@ class FinanceController extends ChangeNotifier {
         ),
       );
     }
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
-  void updateTransaction(Transaction t) {
+  Future<void> updateTransaction(Transaction t) async {
     if (t.isTransfer) return;
     if (t.isGoalContribution) {
       updateGoalContribution(t);
@@ -262,22 +269,23 @@ class FinanceController extends ChangeNotifier {
     }
   }
 
-  void deleteTransaction(String id) {
+  Future<void> deleteTransaction(String id) async {
     final int index = transactions.indexWhere((Transaction t) => t.id == id);
     if (index < 0) return;
     final Transaction transaction = transactions[index];
     if (transaction.isGoalContribution) {
-      _removeGoalContribution(transaction);
+      await _removeGoalContribution(transaction);
       return;
     }
+    final Set<String> before = _ids(transactions.map((Transaction t) => t.id));
     transactions.removeWhere((Transaction t) => t.id == id);
-    _persistTransactions();
+    await _persistTransactions(previousIds: before);
     notifyListeners();
   }
 
   /// Efetiva um lançamento. Se a data ainda for futura, move para hoje;
   /// lançamentos vencidos mantêm a data original. Marca como efetivado.
-  void settleTransaction(String id) {
+  Future<void> settleTransaction(String id) async {
     final int index = transactions.indexWhere((Transaction t) => t.id == id);
     if (index < 0) return;
     final DateTime now = DateTime.now();
@@ -294,7 +302,7 @@ class FinanceController extends ChangeNotifier {
     }
     t.isPaid = true;
     transactions[index] = t;
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
@@ -321,8 +329,8 @@ class FinanceController extends ChangeNotifier {
     )) {
       return;
     }
-    _persistCategories();
-    _persistAccounts();
+    unawaited(_persistCategories());
+    unawaited(_persistAccounts());
   }
 
   void _migrateLegacySettlement() {
@@ -333,14 +341,14 @@ class FinanceController extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) _persistTransactions();
+    if (changed) unawaited(_persistTransactions());
   }
 
-  void makeRecurringFrom(
+  Future<void> makeRecurringFrom(
     Transaction anchor,
     RecurrencePeriod repeat, {
     int? repeatCount,
-  }) {
+  }) async {
     final int index = transactions.indexWhere(
       (Transaction e) => e.id == anchor.id,
     );
@@ -358,16 +366,16 @@ class FinanceController extends ChangeNotifier {
         count: _extraOccurrences(repeatCount, 1),
       ),
     );
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
-  void updateTransactionSeries(
+  Future<void> updateTransactionSeries(
     Transaction anchor, {
     required bool includeFuture,
     RecurrencePeriod? repeat,
     int? repeatCount,
-  }) {
+  }) async {
     final int index = transactions.indexWhere(
       (Transaction e) => e.id == anchor.id,
     );
@@ -434,14 +442,15 @@ class FinanceController extends ChangeNotifier {
         if (e.recurrenceId == groupId) e.recurrenceCount = repeatCount;
       }
     }
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
-  void deleteTransactionSeries(String id, {required bool includeFuture}) {
+  Future<void> deleteTransactionSeries(String id, {required bool includeFuture}) async {
     final int index = transactions.indexWhere((Transaction e) => e.id == id);
     if (index < 0) return;
     final Transaction t = transactions[index];
+    final Set<String> before = _ids(transactions.map((Transaction e) => e.id));
     if (!includeFuture || t.recurrenceId == null) {
       transactions.removeAt(index);
     } else {
@@ -450,7 +459,7 @@ class FinanceController extends ChangeNotifier {
             e.recurrenceId == t.recurrenceId && !e.date.isBefore(t.date),
       );
     }
-    _persistTransactions();
+    await _persistTransactions(previousIds: before);
     notifyListeners();
   }
 
@@ -498,13 +507,13 @@ class FinanceController extends ChangeNotifier {
         .toList();
   }
 
-  void addCategory(Category c) {
+  Future<void> addCategory(Category c) async {
     categories.add(c);
-    _persistCategories();
+    await _persistCategories();
     notifyListeners();
   }
 
-  void updateCategory(Category c) {
+  Future<void> updateCategory(Category c) async {
     final int index = categories.indexWhere((Category e) => e.id == c.id);
     if (index >= 0) {
       categories[index] = c;
@@ -513,11 +522,11 @@ class FinanceController extends ChangeNotifier {
     }
   }
 
-  void deleteCategory(String id) {
+  Future<void> deleteCategory(String id) async {
     categories.removeWhere((Category c) => c.id == id);
     budgets.removeWhere((Budget b) => b.categoryId == id);
     _persistCategories();
-    _persistBudgets();
+    await _persistBudgets();
     notifyListeners();
   }
 
@@ -552,7 +561,7 @@ class FinanceController extends ChangeNotifier {
     return budgets.where((Budget b) => b.monthKey == key).toList();
   }
 
-  void setBudget(String categoryId, double limit, DateTime month) {
+  Future<void> setBudget(String categoryId, double limit, DateTime month) async {
     final String key = monthKey(month);
     final int index = budgets.indexWhere(
       (Budget b) => b.categoryId == categoryId && b.monthKey == key,
@@ -571,17 +580,17 @@ class FinanceController extends ChangeNotifier {
         ),
       );
     }
-    _persistBudgets();
+    await _persistBudgets();
     notifyListeners();
   }
 
-  void addGoal(Goal g) {
+  Future<void> addGoal(Goal g) async {
     goals.add(g);
-    _persistGoals();
+    await _persistGoals();
     notifyListeners();
   }
 
-  void updateGoal(Goal g) {
+  Future<void> updateGoal(Goal g) async {
     final int index = goals.indexWhere((Goal e) => e.id == g.id);
     if (index >= 0) {
       goals[index] = g;
@@ -590,21 +599,21 @@ class FinanceController extends ChangeNotifier {
     }
   }
 
-  void deleteGoal(String id) {
+  Future<void> deleteGoal(String id) async {
     goals.removeWhere((Goal g) => g.id == id);
     transactions.removeWhere((Transaction t) => t.goalId == id);
     _persistGoals();
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
-  void addAccount(Account a) {
+  Future<void> addAccount(Account a) async {
     accounts.add(a);
-    _persistAccounts();
+    await _persistAccounts();
     notifyListeners();
   }
 
-  void updateAccount(Account a) {
+  Future<void> updateAccount(Account a) async {
     final int index = accounts.indexWhere((Account e) => e.id == a.id);
     if (index >= 0) {
       accounts[index] = a;
@@ -615,7 +624,7 @@ class FinanceController extends ChangeNotifier {
 
   /// Remove uma conta movendo seus lançamentos e metas para a primeira conta
   /// restante. Não permite excluir a última conta.
-  void deleteAccount(String id) {
+  Future<void> deleteAccount(String id) async {
     if (accounts.length <= 1) return;
     accounts.removeWhere((Account a) => a.id == id);
     final String fallback = accounts.first.id;
@@ -644,15 +653,15 @@ class FinanceController extends ChangeNotifier {
     }
     _persistTransactions();
     _persistAccounts();
-    _persistGoals();
+    await _persistGoals();
     notifyListeners();
   }
 
-  bool transferBetweenAccounts({
+  Future<bool> transferBetweenAccounts({
     required String fromAccountId,
     required String toAccountId,
     required double amount,
-  }) {
+  }) async {
     final double roundedAmount = Money.round2(amount);
     final Account? from = accountById(fromAccountId);
     final Account? to = accountById(toAccountId);
@@ -675,12 +684,12 @@ class FinanceController extends ChangeNotifier {
         transferToAccountId: toAccountId,
       ),
     );
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
     return true;
   }
 
-  void contributeToGoal(String id, String accountId, double amount) {
+  Future<void> contributeToGoal(String id, String accountId, double amount) async {
     final int index = goals.indexWhere((Goal g) => g.id == id);
     if (index < 0) return;
     final Goal g = goals[index];
@@ -693,11 +702,11 @@ class FinanceController extends ChangeNotifier {
     goals[index] = g;
     transactions.add(_transactionForContribution(g, contribution));
     _persistGoals();
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
-  bool updateGoalContribution(Transaction transaction) {
+  Future<bool> updateGoalContribution(Transaction transaction) async {
     if (!transaction.isGoalContribution ||
         transaction.amount <= 0 ||
         transaction.type != TransactionType.expense ||
@@ -727,12 +736,12 @@ class FinanceController extends ChangeNotifier {
     );
     transactions[transactionIndex] = transaction.copyWith(amount: amount);
     _persistGoals();
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
     return true;
   }
 
-  void _removeGoalContribution(Transaction transaction) {
+  Future<void> _removeGoalContribution(Transaction transaction) async {
     transactions.removeWhere((Transaction t) => t.id == transaction.id);
     final int goalIndex = goals.indexWhere(
       (Goal g) => g.id == transaction.goalId,
@@ -743,7 +752,7 @@ class FinanceController extends ChangeNotifier {
       );
       _persistGoals();
     }
-    _persistTransactions();
+    await _persistTransactions();
     notifyListeners();
   }
 
@@ -763,7 +772,7 @@ class FinanceController extends ChangeNotifier {
     goalContributionId: contribution.id,
   );
 
-  void _migrateGoalContributions() {
+  void _migrateGoalContributions({bool notify = false, bool persist = true}) {
     bool changed = false;
     final Set<String> linkedContributions =
         transactions
@@ -778,7 +787,11 @@ class FinanceController extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) _persistTransactions();
+    if (changed && persist) {
+      // fire-and-forget during load; UI actions will await explicit saves.
+      unawaited(_persistTransactions());
+    }
+    if (notify) notifyListeners();
   }
 
   Map<String, double> totalsByCategory(
@@ -820,64 +833,60 @@ class FinanceController extends ChangeNotifier {
     return series;
   }
 
-  void replaceEverything({
+  Future<void> replaceEverything({
     required List<Transaction> transactions,
     required List<Category> categories,
     required List<Budget> budgets,
     required List<Goal> goals,
     required List<Account> accounts,
-  }) {
+  }) async {
     this.transactions = transactions;
     this.categories = categories;
     this.budgets = budgets;
     this.goals = goals;
     this.accounts = accounts;
-    _migrateGoalContributions();
-    _persistTransactions();
-    _persistCategories();
-    _persistBudgets();
-    _persistGoals();
-    _persistAccounts();
+    _migrateGoalContributions(notify: false, persist: false);
+    await _persistTransactions();
+    await _persistCategories();
+    await _persistBudgets();
+    await _persistGoals();
+    await _persistAccounts();
     notifyListeners();
   }
 
-  void _persistTransactions() => _db.setList(
-    DbKeys.transactions,
-    transactions.map((Transaction e) => e.toJson()).toList(),
-  );
-  void _persistCategories() => _db.setList(
-    DbKeys.categories,
-    categories.map((Category e) => e.toJson()).toList(),
-  );
-  void _persistBudgets() => _db.setList(
-    DbKeys.budgets,
-    budgets.map((Budget e) => e.toJson()).toList(),
-  );
-  void _persistGoals() =>
-      _db.setList(DbKeys.goals, goals.map((Goal e) => e.toJson()).toList());
-  void _persistAccounts() => _db.setList(
-    DbKeys.accounts,
-    accounts.map((Account e) => e.toJson()).toList(),
-  );
+  Future<void> _persistTransactions({Set<String>? previousIds}) => _store.setListDiff(
+        DbKeys.transactions,
+        transactions.map((Transaction e) => e.toJson()).toList(),
+        previousIds: previousIds ?? _ids(transactions.map((Transaction e) => e.id)),
+      );
+  Future<void> _persistCategories({Set<String>? previousIds}) => _store.setListDiff(
+        DbKeys.categories,
+        categories.map((Category e) => e.toJson()).toList(),
+        previousIds: previousIds ?? _ids(categories.map((Category e) => e.id)),
+      );
+  Future<void> _persistBudgets({Set<String>? previousIds}) => _store.setListDiff(
+        DbKeys.budgets,
+        budgets.map((Budget e) => e.toJson()).toList(),
+        previousIds: previousIds ?? _ids(budgets.map((Budget e) => e.id)),
+      );
+  Future<void> _persistGoals({Set<String>? previousIds}) =>
+      _store.setListDiff(
+        DbKeys.goals,
+        goals.map((Goal e) => e.toJson()).toList(),
+        previousIds: previousIds ?? _ids(goals.map((Goal e) => e.id)),
+      );
+  Future<void> _persistAccounts({Set<String>? previousIds}) => _store.setListDiff(
+        DbKeys.accounts,
+        accounts.map((Account e) => e.toJson()).toList(),
+        previousIds: previousIds ?? _ids(accounts.map((Account e) => e.id)),
+      );
+
+  static Set<String> _ids(Iterable<String> values) => values.toSet();
 
   void reload() {
-    transactions =
-        _db.listOf(DbKeys.transactions).map(Transaction.fromJson).toList();
-    categories = _db.listOf(DbKeys.categories).map(Category.fromJson).toList();
-    budgets = _db.listOf(DbKeys.budgets).map(Budget.fromJson).toList();
-    goals = _db.listOf(DbKeys.goals).map(Goal.fromJson).toList();
-    accounts = _db.listOf(DbKeys.accounts).map(Account.fromJson).toList();
-    if (categories.isEmpty) {
-      categories = SeedData.defaultCategories();
-      _persistCategories();
-    }
-    if (accounts.isEmpty) {
-      accounts = SeedData.defaultAccounts();
-      _persistAccounts();
-    }
-    _standardizeDefaults();
-    _migrateLegacySettlement();
-    _migrateGoalContributions();
-    notifyListeners();
+    _loadFromStore();
   }
+
+  /// Usado quando o store sincronizado troca de usu?rio / recarrega do servidor.
+  void reloadFromStore() => _loadFromStore();
 }

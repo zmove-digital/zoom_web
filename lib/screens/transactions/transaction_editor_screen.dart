@@ -273,7 +273,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     }
     final Transaction? existing = widget.existing;
     if (existing?.isGoalContribution == true) {
-      if (!finance.updateGoalContribution(existing!.copyWith(amount: value))) {
+      if (!await finance.updateGoalContribution(existing!.copyWith(amount: value))) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível atualizar a meta')),
         );
@@ -320,7 +320,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     );
 
     if (!_isEditing) {
-      finance.addTransaction(
+      await finance.addTransaction(
         tx,
         repeat: _repeat,
         repeatCount: _repeat == null ? null : _repeatCountValue,
@@ -329,7 +329,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
       final Transaction original = widget.existing!;
       if (original.recurrenceId == null) {
         if (_repeat == null) {
-          finance.updateTransaction(tx);
+          await finance.updateTransaction(tx);
         } else {
           finance.makeRecurringFrom(
             tx,
@@ -340,7 +340,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
       } else {
         final RecurrenceScope? scope = await showEditScopeDialog(context);
         if (scope == null) return;
-        finance.updateTransactionSeries(
+        await finance.updateTransactionSeries(
           tx,
           includeFuture: scope == RecurrenceScope.thisAndFuture,
           repeat: _repeat,
@@ -363,11 +363,11 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     final Transaction? original = widget.existing;
     if (original == null) return;
     if (original.recurrenceId == null) {
-      finance.deleteTransaction(original.id);
+      await finance.deleteTransaction(original.id);
     } else {
       final RecurrenceScope? scope = await showDeleteScopeDialog(context);
       if (scope == null) return;
-      finance.deleteTransactionSeries(
+      await finance.deleteTransactionSeries(
         original.id,
         includeFuture: scope == RecurrenceScope.thisAndFuture,
       );
@@ -419,7 +419,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
         actions: <Widget>[
           if (_isEditing)
             IconButton(
-              onPressed: _delete,
+              onPressed: () { _delete(); },
               icon: const Icon(Icons.delete_outline),
               tooltip: 'Excluir',
             ),
@@ -564,7 +564,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _save,
+              onPressed: () { _save(); },
               icon: const Icon(Icons.check),
               label: Text(_isEditing ? 'Salvar alterações' : 'Adicionar'),
             ),

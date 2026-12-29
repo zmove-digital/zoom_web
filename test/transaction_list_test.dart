@@ -5,6 +5,7 @@ import 'package:zoom/core/utils/formatters.dart';
 import 'package:zoom/data/models/category.dart';
 import 'package:zoom/data/models/transaction.dart';
 import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 import 'package:zoom/widgets/transaction_tile.dart';
 
@@ -53,7 +54,7 @@ void main() {
         ).toJson(),
       ],
     );
-    final FinanceController finance = FinanceController(db);
+    final FinanceController finance = FinanceController(DataStorePort.local(db));
 
     expect(
       finance.filtered().map((t) => t.id).toList(),
@@ -107,7 +108,7 @@ void main() {
         ).toJson(),
       ],
     );
-    final FinanceController finance = FinanceController(db);
+    final FinanceController finance = FinanceController(DataStorePort.local(db));
 
     expect(
       finance.filtered(search: 'super').map((t) => t.id).toList(),

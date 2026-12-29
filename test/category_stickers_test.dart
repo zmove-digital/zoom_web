@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:zoom/core/constants.dart';
 import 'package:zoom/data/models/category.dart';
 import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/screens/categories/categories_screen.dart';
 import 'package:zoom/state/finance_controller.dart';
 import 'package:zoom/state/settings_controller.dart';
@@ -45,8 +46,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final LocalDatabase db = LocalDatabase.inMemory();
-    final SettingsController settings = SettingsController(db);
-    final FinanceController finance = FinanceController(db);
+    final SettingsController settings = SettingsController(DataStorePort.local(db));
+    final FinanceController finance = FinanceController(DataStorePort.local(db));
 
     await tester.pumpWidget(
       MultiProvider(

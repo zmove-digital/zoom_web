@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
-import '../core/storage/storage_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/id_generator.dart';
 import '../data/models/agenda_entry.dart';
+import '../data/sync/data_store_port.dart';
 
 class AgendaController extends ChangeNotifier {
-  AgendaController(this._db) {
-    entries = _db.listOf(DbKeys.agenda).map(AgendaEntry.fromJson).toList();
+  AgendaController(this._store) {
+    _load(notify: false);
   }
 
-  final StorageService _db;
-  late List<AgendaEntry> entries;
+  final DataStorePort _store;
+  List<AgendaEntry> entries = <AgendaEntry>[];
+
+  void _load({bool notify = true}) {
+    entries = _store.listOf(DbKeys.agenda).map(AgendaEntry.fromJson).toList();
+    if (notify) notifyListeners();
+  }
 
   List<AgendaEntry> sorted({bool desc = true}) {
     final List<AgendaEntry> list = List<AgendaEntry>.from(entries)..sort(
@@ -69,42 +74,43 @@ class AgendaController extends ChangeNotifier {
     return count;
   }
 
-  void add(AgendaEntry entry) {
+  Future<void> add(AgendaEntry entry) async {
     entries.add(entry);
-    _persist();
+    await _persist();
     notifyListeners();
   }
 
-  void update(AgendaEntry entry) {
+  Future<void> update(AgendaEntry entry) async {
     final int index = entries.indexWhere((AgendaEntry e) => e.id == entry.id);
     if (index >= 0) {
       entries[index] = entry;
-      _persist();
+      await _persist();
       notifyListeners();
     }
   }
 
-  void delete(String id) {
+  Future<void> delete(String id) async {
+    final Set<String> before = entries.map((AgendaEntry e) => e.id).toSet();
     entries.removeWhere((AgendaEntry e) => e.id == id);
-    _persist();
+    await _persist(previousIds: before);
     notifyListeners();
   }
 
-  void replaceAll(List<AgendaEntry> value) {
+  Future<void> replaceAll(List<AgendaEntry> value) async {
+    final Set<String> before = entries.map((AgendaEntry e) => e.id).toSet();
     entries = value;
-    _persist();
+    await _persist(previousIds: before);
     notifyListeners();
   }
 
   AgendaEntry blankFor(DateTime day) => AgendaEntry(id: newId(), date: day);
 
-  void _persist() => _db.setList(
-    DbKeys.agenda,
-    entries.map((AgendaEntry e) => e.toJson()).toList(),
-  );
+  Future<void> _persist({Set<String>? previousIds}) => _store.setListDiff(
+        DbKeys.agenda,
+        entries.map((AgendaEntry e) => e.toJson()).toList(),
+        previousIds: previousIds ?? entries.map((AgendaEntry e) => e.id).toSet(),
+      );
 
-  void reload() {
-    entries = _db.listOf(DbKeys.agenda).map(AgendaEntry.fromJson).toList();
-    notifyListeners();
-  }
+  void reload() => _load();
+  void reloadFromStore() => _load();
 }

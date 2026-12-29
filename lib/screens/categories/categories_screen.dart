@@ -172,7 +172,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final FinanceController finance = context.read<FinanceController>();
     final String name = _name.text.trim();
     if (name.isEmpty) {
@@ -182,7 +182,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       return;
     }
     if (widget.category == null) {
-      finance.addCategory(
+      await finance.addCategory(
         Category(
           id: newId(),
           name: name,
@@ -193,7 +193,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         ),
       );
     } else {
-      finance.updateCategory(
+      await finance.updateCategory(
         widget.category!.copyWith(
           name: name,
           kind: _kind,
@@ -206,7 +206,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     Navigator.of(context).pop();
   }
 
-  void _delete() {
+  Future<void> _delete() async {
     final FinanceController finance = context.read<FinanceController>();
     final int count =
         finance.transactionCountForCategory(widget.category!.id);
@@ -219,7 +219,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       );
       return;
     }
-    finance.deleteCategory(widget.category!.id);
+    await finance.deleteCategory(widget.category!.id);
     Navigator.of(context).pop();
   }
 
@@ -436,14 +436,14 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               children: <Widget>[
                 if (widget.category != null) ...<Widget>[
                   IconButton.filledTonal(
-                    onPressed: _delete,
+                    onPressed: () { _delete(); },
                     icon: const Icon(Icons.delete_outline),
                   ),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
                   child: FilledButton(
-                    onPressed: _save,
+                    onPressed: () { _save(); },
                     child: const Text('Salvar'),
                   ),
                 ),

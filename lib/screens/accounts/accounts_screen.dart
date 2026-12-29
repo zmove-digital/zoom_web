@@ -431,7 +431,7 @@ class _AccountEditorState extends State<_AccountEditor> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final FinanceController finance = context.read<FinanceController>();
     final String name = _name.text.trim();
     final double initial = Money.round2(Money.parse(_initial.text));
@@ -442,7 +442,7 @@ class _AccountEditorState extends State<_AccountEditor> {
       return;
     }
     if (_isEditing) {
-      finance.updateAccount(
+      await finance.updateAccount(
         widget.account!.copyWith(
           name: name,
           type: _type,
@@ -451,7 +451,7 @@ class _AccountEditorState extends State<_AccountEditor> {
         ),
       );
     } else {
-      finance.addAccount(
+      await finance.addAccount(
         Account(
           id: newId(),
           name: name,
@@ -497,7 +497,7 @@ class _AccountEditorState extends State<_AccountEditor> {
           ),
     );
     if (ok == true && mounted) {
-      finance.deleteAccount(widget.account!.id);
+      await finance.deleteAccount(widget.account!.id);
       Navigator.of(context).pop();
     }
   }
@@ -628,7 +628,7 @@ class _AccountEditorState extends State<_AccountEditor> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _save,
+                    onPressed: () { _save(); },
                     child: const Text('Salvar'),
                   ),
                 ),

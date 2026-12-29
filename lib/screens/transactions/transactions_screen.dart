@@ -429,7 +429,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     if (t.recurrenceId != null) {
       final RecurrenceScope? scope = await showDeleteScopeDialog(context);
       if (scope == null) return;
-      finance.deleteTransactionSeries(
+      await finance.deleteTransactionSeries(
         t.id,
         includeFuture: scope == RecurrenceScope.thisAndFuture,
       );
@@ -460,7 +460,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           ),
     );
     if (ok == true) {
-      finance.deleteTransaction(t.id);
+      await finance.deleteTransaction(t.id);
     }
   }
 }

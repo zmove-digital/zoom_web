@@ -4,6 +4,7 @@ import 'package:zoom/data/models/account.dart';
 import 'package:zoom/data/models/goal.dart';
 import 'package:zoom/data/models/transaction.dart';
 import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 
 void main() {
@@ -21,12 +22,12 @@ void main() {
       DbKeys.goals,
       (goals ?? <Goal>[]).map((Goal goal) => goal.toJson()).toList(),
     );
-    return FinanceController(database);
+    return FinanceController(DataStorePort.local(database));
   }
 
   test(
     'legacy contributions migrate once and stay in sync with the ledger',
-    () {
+    () async {
       final Goal goal = Goal(
         id: 'goal-1',
         name: 'Viagem',
@@ -56,7 +57,7 @@ void main() {
       expect(finance.transactions, hasLength(1));
 
       expect(
-        finance.updateGoalContribution(legacyTransaction.copyWith(amount: 80)),
+        await finance.updateGoalContribution(legacyTransaction.copyWith(amount: 80)),
         isTrue,
       );
       expect(finance.goals.single.savedAmount, 80);
@@ -72,19 +73,19 @@ void main() {
         80,
       );
 
-      finance.deleteTransaction(legacyTransaction.id);
+      await finance.deleteTransaction(legacyTransaction.id);
       expect(finance.transactions, isEmpty);
       expect(finance.goals.single.savedAmount, 0);
       expect(finance.accountBalance('account-1'), 1000);
     },
   );
 
-  test('new contributions create an editable Meta transaction', () {
+  test('new contributions create an editable Meta transaction', () async {
     final FinanceController finance = controllerWith(
       goals: <Goal>[Goal(id: 'goal-2', name: 'Reserva', targetAmount: 500)],
     );
 
-    finance.contributeToGoal('goal-2', 'account-1', 42.50);
+    await finance.contributeToGoal('goal-2', 'account-1', 42.50);
 
     final Transaction transaction = finance.transactions.single;
     expect(transaction.isGoalContribution, isTrue);
@@ -95,17 +96,17 @@ void main() {
     expect(finance.goals.single.savedAmount, 42.5);
     expect(finance.accountBalance('account-1'), 957.5);
 
-    finance.deleteGoal('goal-2');
+    await finance.deleteGoal('goal-2');
     expect(finance.transactions, isEmpty);
     expect(finance.accountBalance('account-1'), 1000);
   });
 
-  test('today transactions affect account balance only when settled', () {
+  test('today transactions affect account balance only when settled', () async {
     final FinanceController finance = controllerWith();
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day, 10);
 
-    finance.addTransaction(
+    await finance.addTransaction(
       Transaction(
         id: 'pending-today',
         type: TransactionType.expense,
@@ -119,7 +120,7 @@ void main() {
     expect(finance.accountBalance('account-1'), 1000);
     expect(finance.expenseThisMonth, 0);
 
-    finance.addTransaction(
+    await finance.addTransaction(
       Transaction(
         id: 'settled-today',
         type: TransactionType.expense,
@@ -133,7 +134,7 @@ void main() {
     expect(finance.accountBalance('account-1'), 960);
     expect(finance.expenseThisMonth, 40);
 
-    finance.addTransaction(
+    await finance.addTransaction(
       Transaction(
         id: 'future-transaction',
         type: TransactionType.expense,
@@ -150,15 +151,15 @@ void main() {
 
   test(
     'transfers move value between accounts without changing total balance',
-    () {
+    () async {
       final FinanceController finance = controllerWith();
-      finance.addAccount(
+      await finance.addAccount(
         Account(id: 'account-2', name: 'Carteira', type: AccountType.cash),
       );
       final double totalBefore = finance.totalBalance;
 
       expect(
-        finance.transferBetweenAccounts(
+        await finance.transferBetweenAccounts(
           fromAccountId: 'account-1',
           toAccountId: 'account-2',
           amount: 125.75,
@@ -183,25 +184,25 @@ void main() {
       expect(restored.isTransfer, isTrue);
       expect(restored.transferToAccountId, 'account-2');
 
-      finance.deleteTransaction(transfer.id);
+      await finance.deleteTransaction(transfer.id);
       expect(finance.transactions, isEmpty);
       expect(finance.accountBalance('account-1'), 1000);
       expect(finance.accountBalance('account-2'), 0);
     },
   );
 
-  test('deleting a transfer endpoint removes a now-redundant transfer', () {
+  test('deleting a transfer endpoint removes a now-redundant transfer', () async {
     final FinanceController finance = controllerWith();
-    finance.addAccount(
+    await finance.addAccount(
       Account(id: 'account-2', name: 'Carteira', type: AccountType.cash),
     );
-    finance.transferBetweenAccounts(
+    await finance.transferBetweenAccounts(
       fromAccountId: 'account-1',
       toAccountId: 'account-2',
       amount: 50,
     );
 
-    finance.deleteAccount('account-2');
+    await finance.deleteAccount('account-2');
 
     expect(finance.transactions, isEmpty);
     expect(finance.accountBalance('account-1'), 1000);

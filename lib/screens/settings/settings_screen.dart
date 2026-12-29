@@ -171,7 +171,7 @@ class _ProfileSection extends StatelessWidget {
                     'Seu nome',
                     c,
                   );
-                  if (value != null) settings.setUserName(value);
+                  if (value != null) await settings.setUserName(value);
                 },
               ),
               const Divider(height: 1),
@@ -200,7 +200,7 @@ class _ProfileSection extends StatelessWidget {
                                   .toList(),
                         ),
                   );
-                  if (code != null) settings.setCurrency(code);
+                  if (code != null) await settings.setCurrency(code);
                 },
               ),
             ],
@@ -253,7 +253,7 @@ class _AppearanceSection extends StatelessWidget {
                               ),
                             ),
                       );
-                  if (mode != null) settings.setThemeMode(mode);
+                  if (mode != null) await settings.setThemeMode(mode);
                 },
               ),
               const Divider(height: 1),
@@ -272,7 +272,7 @@ class _AppearanceSection extends StatelessWidget {
                     () => _pickColor(
                       context,
                       colorFromHex(settings.settings.seedColorHex),
-                      settings.setSeedColor,
+                      (String v) => settings.setSeedColor(v),
                     ),
               ),
               const Divider(height: 1),
@@ -291,7 +291,7 @@ class _AppearanceSection extends StatelessWidget {
                     () => _pickColor(
                       context,
                       colorFromHex(settings.settings.accentColorHex),
-                      settings.setAccentColor,
+                      (String v) => settings.setAccentColor(v),
                     ),
               ),
               const Divider(height: 1),
@@ -309,9 +309,9 @@ class _AppearanceSection extends StatelessWidget {
                     if (bg != null && bg.isNotEmpty)
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          media.deleteFile(bg);
-                          settings.setBackgroundImage(null);
+                        onPressed: () async {
+                          await media.deleteFile(bg);
+                          await settings.setBackgroundImage(null);
                         },
                       ),
                     const Icon(Icons.chevron_right),
@@ -319,7 +319,7 @@ class _AppearanceSection extends StatelessWidget {
                 ),
                 onTap: () async {
                   final String? path = await media.pickImage();
-                  if (path != null) settings.setBackgroundImage(path);
+                  if (path != null) await settings.setBackgroundImage(path);
                 },
               ),
               const Divider(height: 1),
@@ -340,8 +340,8 @@ class _AppearanceSection extends StatelessWidget {
                         settings.settings.profileImagePath!.isNotEmpty)
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          settings.setProfileImage(null);
+                        onPressed: () async {
+                          await settings.setProfileImage(null);
                         },
                       ),
                     const Icon(Icons.chevron_right),
@@ -349,7 +349,7 @@ class _AppearanceSection extends StatelessWidget {
                 ),
                 onTap: () async {
                   final String? path = await media.pickImage();
-                  if (path != null) settings.setProfileImage(path);
+                  if (path != null) await settings.setProfileImage(path);
                 },
               ),
               if (bg != null && bg.isNotEmpty) ...<Widget>[
@@ -386,7 +386,7 @@ class _AppearanceSection extends StatelessWidget {
                 secondary: const Icon(Icons.rounded_corner),
                 title: const Text('Cards arredondados'),
                 value: settings.settings.useRoundedCards,
-                onChanged: settings.setRoundedCards,
+                onChanged: (bool v) async { await settings.setRoundedCards(v); },
               ),
               const Divider(height: 1),
               ListTile(
@@ -420,7 +420,7 @@ class _AppearanceSection extends StatelessWidget {
                         ),
                   );
                   if (confirm != true || !context.mounted) return;
-                  settings.resetAppearance();
+                  await settings.resetAppearance();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Configuração original restaurada.'),
@@ -471,7 +471,7 @@ class _SoundSection extends StatelessWidget {
                 secondary: const Icon(Icons.music_note_outlined),
                 title: const Text('Sons do app'),
                 value: settings.settings.soundEnabled,
-                onChanged: settings.setSoundEnabled,
+                onChanged: (bool v) async { await settings.setSoundEnabled(v); },
               ),
               if (!kIsWeb) ...<Widget>[
                 const Divider(height: 1),
@@ -479,7 +479,7 @@ class _SoundSection extends StatelessWidget {
                   secondary: const Icon(Icons.vibration),
                   title: const Text('Vibrar ao tocar'),
                   value: settings.settings.hapticsEnabled,
-                  onChanged: settings.setHaptics,
+                  onChanged: (bool v) async { await settings.setHaptics(v); },
                 ),
               ],
               const Divider(height: 1),
@@ -507,13 +507,13 @@ class _SoundSection extends StatelessWidget {
                       icon: const Icon(Icons.folder_open),
                       onPressed: () async {
                         final String? path = await media.pickSound();
-                        if (path != null) settings.setTapSound(path);
+                        if (path != null) await settings.setTapSound(path);
                       },
                     ),
                     if (tap != null)
                       IconButton(
                         icon: const Icon(Icons.clear),
-                        onPressed: () => settings.setTapSound(null),
+                        onPressed: () async { await settings.setTapSound(null); },
                       ),
                   ],
                 ),
@@ -552,7 +552,7 @@ class _NotificationSection extends StatelessWidget {
                 subtitle: const Text('Lembretes, alarmes e avisos'),
                 value: settings.settings.notificationsEnabled,
                 onChanged: (bool v) async {
-                  settings.setNotificationsEnabled(v);
+                  await settings.setNotificationsEnabled(v);
                   if (v) await notifications.requestPermissions();
                 },
               ),
@@ -582,13 +582,13 @@ class _NotificationSection extends StatelessWidget {
                       icon: const Icon(Icons.folder_open),
                       onPressed: () async {
                         final String? path = await media.pickSound();
-                        if (path != null) settings.setNotificationSound(path);
+                        if (path != null) await settings.setNotificationSound(path);
                       },
                     ),
                     if (sound != null)
                       IconButton(
                         icon: const Icon(Icons.clear),
-                        onPressed: () => settings.setNotificationSound(null),
+                        onPressed: () async { await settings.setNotificationSound(null); },
                       ),
                   ],
                 ),
@@ -616,7 +616,7 @@ class _NotificationSection extends StatelessWidget {
                 ),
                 value: settings.settings.overdueReminderEnabled,
                 onChanged: (bool v) async {
-                  settings.setOverdueReminder(enabled: v);
+                  await settings.setOverdueReminder(enabled: v);
                   if (v) await notifications.requestPermissions();
                   await overdue.sync();
                 },
@@ -636,7 +636,7 @@ class _NotificationSection extends StatelessWidget {
                       ),
                     );
                     if (t != null) {
-                      settings.setOverdueReminder(
+                      await settings.setOverdueReminder(
                         hour: t.hour,
                         minute: t.minute,
                       );
@@ -695,7 +695,7 @@ class _BackupSection extends StatelessWidget {
                       c,
                       keyboard: TextInputType.emailAddress,
                     );
-                    if (value != null) settings.setBackupEmail(value);
+                    if (value != null) await settings.setBackupEmail(value);
                   },
                 ),
                 const Divider(height: 1),
@@ -733,7 +733,7 @@ class _BackupSection extends StatelessWidget {
                     pin: protectBackup ? settings.settings.pin : null,
                     destination: destination,
                   );
-                  settings.markBackupDone();
+                  await settings.markBackupDone();
                 },
               ),
               const Divider(height: 1),
@@ -761,7 +761,7 @@ class _BackupSection extends StatelessWidget {
                   ),
                   value: settings.settings.backupReminderEnabled,
                   onChanged: (bool v) async {
-                    settings.setBackupReminder(enabled: v);
+                    await settings.setBackupReminder(enabled: v);
                     if (v) {
                       await notifications.scheduleBackupReminder(
                         settings.settings.backupReminderHour,
@@ -787,7 +787,7 @@ class _BackupSection extends StatelessWidget {
                         ),
                       );
                       if (t != null) {
-                        settings.setBackupReminder(
+                        await settings.setBackupReminder(
                           hour: t.hour,
                           minute: t.minute,
                         );
@@ -936,11 +936,11 @@ class _PrivacySection extends StatelessWidget {
                 value: settings.settings.pinEnabled,
                 onChanged: (bool v) async {
                   if (!v) {
-                    settings.setPin(enabled: false, pin: '');
+                    await settings.setPin(enabled: false, pin: '');
                     return;
                   }
                   final String? pin = await _setPinDialog(context);
-                  if (pin != null) settings.setPin(enabled: true, pin: pin);
+                  if (pin != null) await settings.setPin(enabled: true, pin: pin);
                 },
               ),
             ],

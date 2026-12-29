@@ -48,7 +48,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final EntitlementService entitlement = context.read<EntitlementService>();
     await notifications.requestPermissions();
     if (!mounted) return;
-    settings.completeOnboarding(
+    await settings.completeOnboarding(
       name: _name.text,
       currencyCode: _currency,
       backupEmail: _email.text,
