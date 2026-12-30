@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/services/entitlement_service.dart';
 import 'package:zoom/services/purchase_gateway.dart';
@@ -31,7 +31,7 @@ class FakeGateway implements PurchaseGateway {
   Future<List<ProductInfo>> loadProducts(Set<String> ids) async => <ProductInfo>[
         const ProductInfo(
           id: EntitlementService.productId,
-          title: 'Versão vitalícia',
+          title: 'Vers├úo vital├¡cia',
           price: 'R\$19,90',
         ),
       ];
@@ -74,15 +74,15 @@ class FakeGateway implements PurchaseGateway {
 
 void main() {
   late DateTime now;
-  late LocalDatabase db;
+  late DataStorePort db;
   late SettingsController settings;
   late FakeGateway gateway;
   late EntitlementService entitlement;
 
   Future<void> build({bool enforce = true}) async {
     now = DateTime(2026, 1, 1, 12);
-    db = LocalDatabase.inMemory();
-    settings = SettingsController(DataStorePort.local(db));
+    db = DataStorePort.memory();
+    settings = SettingsController(db);
     settings.completeOnboarding(
       name: 'Teste',
       currencyCode: 'BRL',
@@ -101,7 +101,7 @@ void main() {
 
   tearDown(() => entitlement.dispose());
 
-  test('teste começa no primeiro uso e libera os 7 dias', () async {
+  test('teste come├ºa no primeiro uso e libera os 7 dias', () async {
     await build();
     expect(entitlement.trialStartedAt, now);
     expect(entitlement.daysRemaining, 7);
@@ -121,7 +121,7 @@ void main() {
     expect(entitlement.isUnlocked, isFalse);
   });
 
-  test('compra vitalícia libera tudo para sempre', () async {
+  test('compra vital├¡cia libera tudo para sempre', () async {
     await build();
     now = now.add(const Duration(days: 8));
     expect(entitlement.showPaywall, isTrue);

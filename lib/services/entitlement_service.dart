@@ -3,33 +3,42 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/constants.dart';
-import '../core/storage/storage_service.dart';
+import '../data/sync/data_store_port.dart';
 import '../state/settings_controller.dart';
 import 'purchase_gateway.dart';
 
-/// Controla o teste de 7 dias e a liberação definitiva via Google Play Billing.
-///
-/// O contador começa no primeiro uso (fim do onboarding) e fica salvo no banco
-/// local, então funciona sem internet. Depois da compra, o app permanece
-/// totalmente offline: a licença fica gravada no dispositivo e pode ser
-/// restaurada pela conta Google em "Restaurar compra".
+/// Controle de licen?a/trial.
+/// - Web/Supabase: sem enforcement local (acesso controlado por WebEntitlement).
+/// - Mobile (legado): mant?m trial local + Google Play Billing.
 class EntitlementService extends ChangeNotifier {
   EntitlementService(
-    this._db,
+    this._store,
     this._settings, {
     PurchaseGateway? gateway,
     DateTime Function()? now,
     bool? enforce,
-  }) : _gateway = gateway ?? PlayBillingGateway(),
-       _now = now ?? DateTime.now {
+  })  : _gateway = gateway ?? PlayBillingGateway(),
+        _now = now ?? DateTime.now {
     enforceBilling = enforce ?? _gateway.supported;
     _load();
+  }
+
+  factory EntitlementService.cloud(
+    DataStorePort store,
+    SettingsController settings,
+  ) {
+    return EntitlementService(
+      store,
+      settings,
+      gateway: _NoopPurchaseGateway(),
+      enforce: false,
+    );
   }
 
   static const String productId = 'zoom_lifetime';
   static const int trialDays = 7;
 
-  final StorageService _db;
+  final DataStorePort _store;
   final SettingsController _settings;
   final PurchaseGateway _gateway;
   final DateTime Function() _now;
@@ -54,7 +63,7 @@ class EntitlementService extends ChangeNotifier {
       _trialStartedAt?.add(const Duration(days: trialDays));
   String get productPrice => _products.isEmpty ? '' : _products.first.price;
   String get productTitle =>
-      _products.isEmpty ? 'Versão vitalícia' : _products.first.title;
+      _products.isEmpty ? 'Vers?o vital?cia' : _products.first.title;
 
   bool get _trialActive {
     final DateTime? end = trialEndsAt;
@@ -72,26 +81,21 @@ class EntitlementService extends ChangeNotifier {
   }
 
   bool get isUnlocked => !enforceBilling || _purchased || _trialActive;
-
   bool get showPaywall => enforceBilling && !_purchased && !_trialActive;
 
   Future<void> initialize() async {
     await _gateway.initialize();
     await _subscription?.cancel();
     _subscription = _gateway.updates.listen(_onPurchase);
-
-    // Instalações que já vinham de antes do controle de licença recebem os
-    // 7 dias a partir do primeiro uso após a atualização.
     if (_settings.settings.onboardingDone && _trialStartedAt == null) {
       startTrial();
     }
   }
 
   void startTrial() {
-    // No web o trial de 7 dias é controlado no servidor (Supabase).
-    if (kIsWeb || _trialStartedAt != null) return;
+    if (!enforceBilling || _trialStartedAt != null) return;
     _trialStartedAt = _now();
-    _save();
+    unawaited(_save());
     notifyListeners();
   }
 
@@ -102,20 +106,20 @@ class EntitlementService extends ChangeNotifier {
     notifyListeners();
     try {
       if (!await _gateway.isAvailable()) {
-        _message = 'Google Play não está disponível no momento.';
+        _message = 'Google Play n?o est? dispon?vel no momento.';
         return;
       }
       final List<ProductInfo> products = await _gateway.loadProducts(<String>{
         productId,
       });
       if (products.isEmpty) {
-        _message = 'Produto vitalício não encontrado na Play Store.';
+        _message = 'Produto vital?cio n?o encontrado na Play Store.';
         return;
       }
       _products = products;
       final bool started = await _gateway.buy(products.first);
       if (!started) {
-        _message = 'Não foi possível iniciar a compra.';
+        _message = 'N?o foi poss?vel iniciar a compra.';
       }
     } catch (error) {
       _message = 'Erro ao comprar: $error';
@@ -133,7 +137,7 @@ class EntitlementService extends ChangeNotifier {
     try {
       await _gateway.restore();
     } catch (error) {
-      _message = 'Não foi possível restaurar a compra: $error';
+      _message = 'N?o foi poss?vel restaurar a compra: $error';
     } finally {
       _busy = false;
       notifyListeners();
@@ -144,11 +148,8 @@ class EntitlementService extends ChangeNotifier {
     if (update.pendingComplete) {
       try {
         await _gateway.complete(update);
-      } catch (_) {
-        // A entrega já foi aplicada localmente; não bloqueia o usuário.
-      }
+      } catch (_) {}
     }
-
     if (update.productId != productId) {
       if (update.status == PurchaseState.error && update.error != null) {
         _message = update.error;
@@ -156,17 +157,16 @@ class EntitlementService extends ChangeNotifier {
       }
       return;
     }
-
     switch (update.status) {
       case PurchaseState.purchased:
       case PurchaseState.restored:
         _purchased = true;
         if (update.token.isNotEmpty) _purchaseToken = update.token;
-        _save();
+        await _save();
         _message = 'Compra ativada! Todos os recursos foram liberados.';
         break;
       case PurchaseState.pending:
-        _message = 'Pagamento pendente. Aguarde a confirmação do Google Play.';
+        _message = 'Pagamento pendente. Aguarde a confirma??o do Google Play.';
         break;
       case PurchaseState.canceled:
         _message = 'Compra cancelada.';
@@ -179,15 +179,15 @@ class EntitlementService extends ChangeNotifier {
   }
 
   void _load() {
-    final Map<String, dynamic> map = _db.mapOf(DbKeys.license);
+    final Map<String, dynamic> map = _store.mapOf(DbKeys.license);
     final String? raw = map['trialStartedAt'] as String?;
     _trialStartedAt = raw == null ? null : DateTime.tryParse(raw);
     _purchased = map['purchased'] as bool? ?? false;
     _purchaseToken = map['purchaseToken'] as String?;
   }
 
-  void _save() {
-    _db.setMap(DbKeys.license, <String, dynamic>{
+  Future<void> _save() {
+    return _store.setMap(DbKeys.license, <String, dynamic>{
       'trialStartedAt': _trialStartedAt?.toIso8601String(),
       'purchased': _purchased,
       'purchaseToken': _purchaseToken,
@@ -199,5 +199,40 @@ class EntitlementService extends ChangeNotifier {
     _subscription?.cancel();
     _gateway.dispose();
     super.dispose();
+  }
+}
+
+class _NoopPurchaseGateway implements PurchaseGateway {
+  final StreamController<PurchaseUpdate> _controller =
+      StreamController<PurchaseUpdate>.broadcast();
+
+  @override
+  bool get supported => false;
+
+  @override
+  Stream<PurchaseUpdate> get updates => _controller.stream;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> isAvailable() async => false;
+
+  @override
+  Future<List<ProductInfo>> loadProducts(Set<String> ids) async =>
+      const <ProductInfo>[];
+
+  @override
+  Future<bool> buy(ProductInfo product) async => false;
+
+  @override
+  Future<void> restore() async {}
+
+  @override
+  Future<void> complete(PurchaseUpdate update) async {}
+
+  @override
+  void dispose() {
+    _controller.close();
   }
 }

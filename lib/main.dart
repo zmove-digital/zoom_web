@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -8,8 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/supabase_config.dart';
-import 'core/storage/open_storage.dart';
-import 'core/storage/storage_service.dart';
 import 'data/remote/supabase_user_data_repository.dart';
 import 'data/sync/data_store_port.dart';
 import 'data/sync/user_data_store.dart';
@@ -29,35 +26,21 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_BR');
 
-  final bool useCloudSync = kIsWeb && !WebEntitlementController.isPreview;
-  if (useCloudSync) {
-    await Supabase.initialize(
-      url: SupabaseConfig.url,
-      publishableKey: SupabaseConfig.anonKey,
-    );
-  }
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.anonKey,
+  );
 
-  final StorageService db = await openStorage();
-
-  UserDataStore? cloudStore;
-  if (useCloudSync) {
-    cloudStore = UserDataStore(
-      local: db,
-      remote: SupabaseUserDataRepository(),
-    );
-  }
-
-  final DataStorePort store = cloudStore != null
-      ? DataStorePort.synced(cloudStore)
-      : DataStorePort.local(db);
+  final UserDataStore cloudStore = UserDataStore(
+    remote: SupabaseUserDataRepository(),
+  );
+  final DataStorePort store = DataStorePort.synced(cloudStore);
 
   final SettingsController settingsController = SettingsController(store);
-  final EntitlementService entitlementService = EntitlementService(
-    db,
+  final EntitlementService entitlementService = EntitlementService.cloud(
+    store,
     settingsController,
-    enforce: !kIsWeb,
   );
-  if (!kIsWeb) await entitlementService.initialize();
   final FinanceController financeController = FinanceController(store);
   final AgendaController agendaController = AgendaController(store);
   final ReminderController reminderController = ReminderController(store);
@@ -69,51 +52,46 @@ Future<void> main() async {
     reminderController.reloadFromStore();
   }
 
-  if (cloudStore != null) {
-    String? lastUserId;
-    bool reloadScheduled = false;
-    void scheduleReload() {
-      if (reloadScheduled) return;
-      reloadScheduled = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        reloadScheduled = false;
-        reloadAllFromStore();
-      });
-    }
-
-    Future<void> bindForSession(Session? session) async {
-      final String? nextUserId = session?.user.id;
-      if (nextUserId == lastUserId && cloudStore!.userId == nextUserId) {
-        return;
-      }
-      if (nextUserId == null) {
-        lastUserId = null;
-        await cloudStore!.signOut();
-        reloadAllFromStore();
-        return;
-      }
-      // Troca de conta: limpa estado em mem?ria antes de carregar o novo usu?rio.
-      if (lastUserId != null && lastUserId != nextUserId) {
-        await cloudStore!.signOut();
-        reloadAllFromStore();
-      }
-      lastUserId = nextUserId;
-      await cloudStore!.bindUser(nextUserId);
+  String? lastUserId;
+  bool reloadScheduled = false;
+  void scheduleReload() {
+    if (reloadScheduled) return;
+    reloadScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      reloadScheduled = false;
       reloadAllFromStore();
-      // Agenda/lembretes dependem de recarregar scheduler ap?s bind.
-      await reminderController.rescheduleAll();
-    }
-
-    // Estado inicial (sess?o j? persistida pelo Supabase).
-    unawaited(bindForSession(Supabase.instance.client.auth.currentSession));
-    Supabase.instance.client.auth.onAuthStateChange.listen((AuthState data) {
-      unawaited(bindForSession(data.session));
-      // Quando o token muda sem trocar usu?rio, um refresh silencioso ? ?til.
-      if (data.event == AuthChangeEvent.tokenRefreshed) {
-        scheduleReload();
-      }
     });
   }
+
+  Future<void> bindForSession(Session? session) async {
+    final String? nextUserId = session?.user.id;
+    if (nextUserId == lastUserId && cloudStore.userId == nextUserId) {
+      return;
+    }
+    if (nextUserId == null) {
+      lastUserId = null;
+      await cloudStore.signOut();
+      reloadAllFromStore();
+      return;
+    }
+    // Troca de conta: limpa estado em mem?ria antes de carregar o novo usu?rio.
+    if (lastUserId != null && lastUserId != nextUserId) {
+      await cloudStore.signOut();
+      reloadAllFromStore();
+    }
+    lastUserId = nextUserId;
+    await cloudStore.bindUser(nextUserId);
+    reloadAllFromStore();
+    await reminderController.rescheduleAll();
+  }
+
+  unawaited(bindForSession(Supabase.instance.client.auth.currentSession));
+  Supabase.instance.client.auth.onAuthStateChange.listen((AuthState data) {
+    unawaited(bindForSession(data.session));
+    if (data.event == AuthChangeEvent.tokenRefreshed) {
+      scheduleReload();
+    }
+  });
 
   final NotificationService notificationService = NotificationService();
   await notificationService.init();
@@ -149,21 +127,18 @@ Future<void> main() async {
         ),
         Provider<NotificationService>.value(value: notificationService),
         Provider<OverdueReminderService>.value(value: overdueReminder),
-        Provider<BackupService>(create: (_) => BackupService(db)),
+        Provider<BackupService>(create: (_) => BackupService(store)),
         Provider<MediaService>(create: (_) => MediaService()),
         Provider<SoundService>(create: (_) => SoundService()),
-        Provider<StorageService>.value(value: db),
         Provider<DataStorePort>.value(value: store),
-        ChangeNotifierProvider<UserDataStore?>.value(value: cloudStore),
-        if (kIsWeb)
-          ChangeNotifierProvider<WebEntitlementController>(
-            create: (_) => WebEntitlementController()..refresh(),
-          ),
+        ChangeNotifierProvider<UserDataStore>.value(value: cloudStore),
+        ChangeNotifierProvider<WebEntitlementController>(
+          create: (_) => WebEntitlementController()..refresh(),
+        ),
       ],
       child: const ZoomApp(),
     ),
   );
 
-  // Mant?m o aviso di?rio de vencidos em dia j? na abertura.
   await overdueReminder.sync();
 }

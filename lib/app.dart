@@ -73,8 +73,8 @@ class _Root extends StatelessWidget {
           if (store.loading) {
             return const _WebLoading(message: 'Sincronizando seus dados...');
           }
-          if (!store.isMigrationDone(uid) && store.hasLocalData) {
-            return _LocalMigrationGate(userId: uid);
+          if (store.lastError != null && store.items('accounts').isEmpty && store.items('transactions').isEmpty) {
+            return const _WebLoading(message: 'Conectando ao Supabase...');
           }
           break;
       }
@@ -93,134 +93,6 @@ class _Root extends StatelessWidget {
       return const WebReminderWatcher(child: DesktopShell());
     }
     return const AppShell();
-  }
-}
-
-class _LocalMigrationGate extends StatefulWidget {
-  const _LocalMigrationGate({required this.userId});
-
-  final String userId;
-
-  @override
-  State<_LocalMigrationGate> createState() => _LocalMigrationGateState();
-}
-
-class _LocalMigrationGateState extends State<_LocalMigrationGate> {
-  bool _running = false;
-  String? _error;
-
-  Future<void> _migrate() async {
-    final UserDataStore store = context.read<UserDataStore>();
-    setState(() {
-      _running = true;
-      _error = null;
-    });
-    try {
-      await store.migrateLocalToRemote(userId: widget.userId);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString().replaceFirst('StateError: ', '');
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _running = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _logout() async {
-    await context.read<WebEntitlementController>().signOut();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final UserDataStore store = context.watch<UserDataStore>();
-    return Scaffold(
-      backgroundColor: const Color(0xFF080911),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Card(
-            margin: const EdgeInsets.all(24),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text(
-                    'Encontramos dados locais neste dispositivo',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Para proteger sua privacidade, o ZOOM n?o associa dados locais automaticamente ? conta logada. '
-                    'Se estes dados pertencem a esta conta, confirme a migra??o para o Supabase. '
-                    'Nada ser? apagado antes da confirma??o de salvamento no servidor.',
-                  ),
-                  const SizedBox(height: 16),
-                  if (store.migratingLocal || _running)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: <Widget>[
-                          SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Migrando e confirmando no servidor...',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (_error != null) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: <Widget>[
-                      FilledButton(
-                        onPressed: (_running || store.migratingLocal)
-                            ? null
-                            : _migrate,
-                        child: const Text('Migrar estes dados para esta conta'),
-                      ),
-                      OutlinedButton(
-                        onPressed: (_running || store.migratingLocal)
-                            ? null
-                            : _logout,
-                        child: const Text('Sair e usar outra conta'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Se estes dados forem de outra pessoa, saia e entre com a conta correta antes de migrar.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zoom/core/theme/app_theme.dart';
 import 'package:zoom/data/models/app_settings.dart';
-import 'package:zoom/data/storage/local_database.dart';
 import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/settings_controller.dart';
 import 'package:zoom/widgets/hero_card.dart';
 
 void main() {
   test('resetAppearance restaura a apar?ncia e preserva dados do usu?rio', () async {
-    final LocalDatabase db = LocalDatabase.inMemory();
-    final SettingsController settings = SettingsController(DataStorePort.local(db));
+        final DataStorePort db = DataStorePort.memory();
+    final SettingsController settings = SettingsController(db);
 
     await settings.update(
       (AppSettings s) => s.copyWith(
@@ -52,7 +51,7 @@ void main() {
     expect(settings.settings.soundEnabled, isFalse);
 
     // As alterações foram persistidas.
-    final SettingsController reloaded = SettingsController(DataStorePort.local(db));
+    final SettingsController reloaded = SettingsController(db);
     expect(reloaded.settings.fontScale, 1.0);
     expect(reloaded.settings.userName, 'Rezende');
     expect(reloaded.settings.currencyCode, 'USD');

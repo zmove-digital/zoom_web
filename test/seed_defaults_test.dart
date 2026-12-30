@@ -3,12 +3,12 @@ import 'package:zoom/core/constants.dart';
 import 'package:zoom/data/models/account.dart';
 import 'package:zoom/data/models/category.dart';
 import 'package:zoom/data/repositories/seed_data.dart';
-import 'package:zoom/data/storage/local_database.dart';
+import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 
 void main() {
-  test('categorias e contas padrão usam os nomes padronizados', () {
+  test('categorias e contas padr?o usam os nomes padronizados', () {
     final categories = SeedData.defaultCategories();
     final accounts = SeedData.defaultAccounts();
 
@@ -49,9 +49,9 @@ void main() {
     );
   });
 
-  test('migra padrões antigos preservando ids e itens do usuário', () {
-    final LocalDatabase db = LocalDatabase.inMemory();
-    db.setList(
+  test('migra padrões antigos preservando ids e itens do usuário', () async {
+    final DataStorePort db = DataStorePort.memory();
+    await db.setList(
       DbKeys.categories,
       <Map<String, dynamic>>[
         Category(
@@ -111,7 +111,7 @@ void main() {
         ).toJson(),
       ],
     );
-    db.setList(
+    await db.setList(
       DbKeys.accounts,
       <Map<String, dynamic>>[
         Account(
@@ -127,7 +127,7 @@ void main() {
       ],
     );
 
-    final FinanceController finance = FinanceController(DataStorePort.local(db));
+    final FinanceController finance = FinanceController(db);
 
     Category byId(String id) =>
         finance.categories.firstWhere((c) => c.id == id);

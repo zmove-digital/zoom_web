@@ -1,24 +1,23 @@
 import '../../core/constants.dart';
-import '../../core/storage/storage_service.dart';
 import 'user_data_store.dart';
 
 /// Porta usada pelos controllers.
 ///
-/// - Modo local (legado/mobile sem sess?o): persiste no [StorageService].
-/// - Modo sincronizado (Supabase): l?/escreve no [UserDataStore] por usu?rio.
+/// Modo Supabase puro: l?/escreve no [UserDataStore] por usu?rio autenticado.
+/// Modo mem?ria: apenas para testes.
 class DataStorePort {
-  DataStorePort.local(this._local) : _store = null;
-  DataStorePort.synced(this._store) : _local = null;
+  DataStorePort.synced(this._store) : _memory = null;
+  DataStorePort.memory([Map<String, dynamic>? seed])
+      : _store = null,
+        _memory = <String, dynamic>{
+          ...?seed,
+        };
 
-  final StorageService? _local;
-  UserDataStore? _store;
+  final UserDataStore? _store;
+  final Map<String, dynamic>? _memory;
 
   bool get isSynced => _store != null;
   UserDataStore? get store => _store;
-
-  void bindSyncedStore(UserDataStore? store) {
-    _store = store;
-  }
 
   List<Map<String, dynamic>> listOf(String key) {
     final UserDataStore? store = _store;
@@ -26,14 +25,17 @@ class DataStorePort {
       if (store.isBound && _isSyncedCollection(key)) {
         return store.items(key);
       }
-      if (_isSyncedCollection(key)) {
-        // Modo sincronizado sem usu?rio autenticado: nunca expor cache local.
-        return const <Map<String, dynamic>>[];
-      }
-      // Chaves n?o sincronizadas (ex.: entitlement local) ficam locais.
-      return _local?.listOf(key) ?? const <Map<String, dynamic>>[];
+      if (_isSyncedCollection(key)) return const <Map<String, dynamic>>[];
+      return const <Map<String, dynamic>>[];
     }
-    return _local?.listOf(key) ?? const <Map<String, dynamic>>[];
+    final Object? value = _memory?[key];
+    if (value is List) {
+      return value
+          .whereType<Map<dynamic, dynamic>>()
+          .map((Map<dynamic, dynamic> e) => e.cast<String, dynamic>())
+          .toList();
+    }
+    return const <Map<String, dynamic>>[];
   }
 
   Map<String, dynamic> mapOf(String key) {
@@ -42,25 +44,23 @@ class DataStorePort {
       if (store.isBound && key == DbKeys.settings) {
         return store.settingsMap();
       }
-      if (key == DbKeys.settings) {
-        // Sem usu?rio autenticado: defaults vazios (UI mostrar? onboarding/auth gate).
-        return const <String, dynamic>{};
-      }
-      return _local?.mapOf(key) ?? const <String, dynamic>{};
+      if (key == DbKeys.settings) return const <String, dynamic>{};
+      return const <String, dynamic>{};
     }
-    return _local?.mapOf(key) ?? const <String, dynamic>{};
+    final Object? value = _memory?[key];
+    if (value is Map) return value.cast<String, dynamic>();
+    return const <String, dynamic>{};
   }
 
   Future<void> setList(String key, List<Map<String, dynamic>> value) async {
     final UserDataStore? store = _store;
-    if (store != null && _isSyncedCollection(key)) {
-      if (!store.isBound) {
-        throw StateError('Nenhum usu?rio autenticado para salvar dados.');
-      }
+    if (store != null) {
+      if (!_isSyncedCollection(key)) return;
+      _requireUser(store);
       await store.upsertAll(key, value);
       return;
     }
-    _local?.setList(key, value);
+    _memory![key] = value.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
   }
 
   /// Persiste lista calculando remo??es (necess?rio para deletes no Supabase).
@@ -70,10 +70,9 @@ class DataStorePort {
     required Set<String> previousIds,
   }) async {
     final UserDataStore? store = _store;
-    if (store != null && _isSyncedCollection(key)) {
-      if (!store.isBound) {
-        throw StateError('Nenhum usu?rio autenticado para salvar dados.');
-      }
+    if (store != null) {
+      if (!_isSyncedCollection(key)) return;
+      _requireUser(store);
       final Set<String> nextIds = value
           .map((Map<String, dynamic> e) => e['id'] as String? ?? '')
           .where((String id) => id.isNotEmpty)
@@ -82,19 +81,76 @@ class DataStorePort {
       await store.upsertAll(key, value, deletedIds: deleted);
       return;
     }
-    _local?.setList(key, value);
+    _memory![key] = value.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> setMap(String key, Map<String, dynamic> value) async {
     final UserDataStore? store = _store;
-    if (store != null && key == DbKeys.settings) {
-      if (!store.isBound) {
-        throw StateError('Nenhum usu?rio autenticado para salvar dados.');
-      }
+    if (store != null) {
+      if (key != DbKeys.settings) return;
+      _requireUser(store);
       await store.saveSettings(value);
       return;
     }
-    _local?.setMap(key, value);
+    _memory![key] = Map<String, dynamic>.from(value);
+  }
+
+  Map<String, dynamic> snapshot() {
+    final Map<String, dynamic> out = <String, dynamic>{
+      'meta': <String, dynamic>{'schemaVersion': 1},
+      DbKeys.settings: mapOf(DbKeys.settings),
+    };
+    for (final String key in <String>[
+      DbKeys.accounts,
+      DbKeys.categories,
+      DbKeys.budgets,
+      DbKeys.goals,
+      DbKeys.transactions,
+      DbKeys.agenda,
+      DbKeys.reminders,
+    ]) {
+      out[key] = listOf(key);
+    }
+    return out;
+  }
+
+  Future<void> restoreSnapshot(Map<String, dynamic> data) async {
+    final UserDataStore? store = _store;
+    if (store != null) {
+      _requireUser(store);
+      for (final String key in <String>[
+        DbKeys.accounts,
+        DbKeys.categories,
+        DbKeys.budgets,
+        DbKeys.goals,
+        DbKeys.transactions,
+        DbKeys.agenda,
+        DbKeys.reminders,
+      ]) {
+        final Object? value = data[key];
+        if (value is List) {
+          final List<Map<String, dynamic>> items = value
+              .whereType<Map<dynamic, dynamic>>()
+              .map((Map<dynamic, dynamic> e) => e.cast<String, dynamic>())
+              .toList();
+          await store.replaceCollection(key, items);
+        }
+      }
+      final Object? settings = data[DbKeys.settings];
+      if (settings is Map) {
+        await store.saveSettings(settings.cast<String, dynamic>());
+      }
+      return;
+    }
+    _memory!
+      ..clear()
+      ..addAll(data.map((String k, dynamic v) => MapEntry(k, v)));
+  }
+
+  void _requireUser(UserDataStore store) {
+    if (!store.isBound) {
+      throw StateError('Nenhum usu?rio autenticado para salvar dados.');
+    }
   }
 
   bool _isSyncedCollection(String key) =>

@@ -3,26 +3,25 @@ import 'package:zoom/core/constants.dart';
 import 'package:zoom/data/models/account.dart';
 import 'package:zoom/data/models/goal.dart';
 import 'package:zoom/data/models/transaction.dart';
-import 'package:zoom/data/storage/local_database.dart';
 import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 
 void main() {
   FinanceController controllerWith({List<Goal>? goals}) {
-    final LocalDatabase database = LocalDatabase.inMemory();
-    database.setList(DbKeys.accounts, <Map<String, dynamic>>[
-      Account(
-        id: 'account-1',
-        name: 'Conta principal',
-        type: AccountType.checking,
-        initialBalance: 1000,
-      ).toJson(),
-    ]);
-    database.setList(
-      DbKeys.goals,
-      (goals ?? <Goal>[]).map((Goal goal) => goal.toJson()).toList(),
-    );
-    return FinanceController(DataStorePort.local(database));
+    final DataStorePort store = DataStorePort.memory(<String, dynamic>{
+      DbKeys.accounts: <Map<String, dynamic>>[
+        Account(
+          id: 'account-1',
+          name: 'Conta principal',
+          type: AccountType.checking,
+          initialBalance: 1000,
+        ).toJson(),
+      ],
+      DbKeys.goals: (goals ?? <Goal>[])
+          .map((Goal goal) => goal.toJson())
+          .toList(),
+    });
+    return FinanceController(store);
   }
 
   test(
