@@ -33,10 +33,9 @@ class SupabaseRowMapper {
     'deadline',
     'dateTime',
     'lastBackupAt',
-    'pinLockedUntil',
   };
 
-  static const Set<String> _excludedFromRemoteSettings = <String>{'pin'};
+  static const Set<String> _excludedFromRemoteSettings = <String>{};
 
   /// Converte uma lista de modelos de uma coleção em linhas por tabela remota.
   /// Metas geram também linhas em `zoom_goal_contributions`.
@@ -120,24 +119,15 @@ class SupabaseRowMapper {
 
   Map<String, dynamic> toRemoteSettings(
     String userId,
-    Map<String, dynamic> settings, {
-    String? pinHash,
-    String? pinSalt,
-  }) {
+    Map<String, dynamic> settings,
+  ) {
     final Map<String, dynamic> row = _toSnakeRow(settings);
-    row.remove('pin');
     row['user_id'] = userId;
-    row['pin_hash'] = pinHash ?? settings['pinHash'];
-    row['pin_salt'] = pinSalt ?? settings['pinSalt'];
-    if (row['pin_hash'] == null) row.remove('pin_hash');
-    if (row['pin_salt'] == null) row.remove('pin_salt');
     return row;
   }
 
   Map<String, dynamic> fromRemoteSettings(Map<String, dynamic> row) {
     final Map<String, dynamic> settings = _fromSnakeRow(row)..remove('userId');
-    // PIN em texto plano nunca sai do dispositivo; apenas o hash com salt.
-    settings['pin'] = '';
     return settings;
   }
 

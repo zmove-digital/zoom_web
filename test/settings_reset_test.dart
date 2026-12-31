@@ -16,8 +16,6 @@ void main() {
         userName: 'Rezende',
         currencyCode: 'USD',
         backupEmail: 'rezende@example.com',
-        pinEnabled: true,
-        pin: '1234',
         soundEnabled: false,
         themeMode: AppThemeMode.dark,
         seedColorHex: 'FF0000',
@@ -46,8 +44,6 @@ void main() {
     expect(settings.settings.userName, 'Rezende');
     expect(settings.settings.currencyCode, 'USD');
     expect(settings.settings.backupEmail, 'rezende@example.com');
-    expect(settings.settings.pinEnabled, isTrue);
-    expect(settings.settings.pin, '1234');
     expect(settings.settings.soundEnabled, isFalse);
 
     // As alterações foram persistidas.

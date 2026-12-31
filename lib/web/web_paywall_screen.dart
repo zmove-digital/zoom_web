@@ -307,7 +307,7 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
   List<Widget> _benefits(ThemeData theme) => <Widget>[
     _benefit(Icons.check, 'Todos os recursos do ZOOM liberados'),
     _benefit(Icons.check, 'Seus dados sincronizados com segurança na nuvem'),
-    _benefit(Icons.check, 'Backup criptografado com PIN'),
+    _benefit(Icons.check, 'Backup criptografado'),
   ];
 
   Widget _benefit(IconData icon, String text) => Padding(

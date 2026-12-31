@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,10 +23,28 @@ import 'state/finance_controller.dart';
 import 'state/reminder_controller.dart';
 import 'state/settings_controller.dart';
 import 'web/web_entitlement_controller.dart';
+import 'web/web_password_recovery_link.dart'
+    show WebAuthLaunchInfo, detectWebAuthLaunch, getRawLaunchUri;
+import 'web/web_launch_detector.dart' as launch_detector;
+
+WebAuthLaunchInfo _detectLaunchInfo() {
+  // Usar a URL bruta capturada no index.html (antes do clearAuthUrlParameters)
+  final Uri uri = getRawLaunchUri();
+  final String? pkceVerifier = launch_detector.readPkceVerifier();
+  final WebAuthLaunchInfo info = detectWebAuthLaunch(uri, pkceCodeVerifier: pkceVerifier);
+  return info;
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_BR');
+
+  // Detectar link de recuperação / erro ANTES de Supabase.initialize.
+  // O SDK consome e limpa a URL no initialize(), então precisamos capturar
+  // aqui (o código roda antes do SplashScreen montar o controller).
+  final WebAuthLaunchInfo launchInfo = kIsWeb
+      ? _detectLaunchInfo()
+      : const WebAuthLaunchInfo();
 
   await Supabase.initialize(
     url: SupabaseConfig.url,
@@ -115,7 +134,10 @@ Future<void> main() async {
         Provider<DataStorePort>.value(value: store),
         ChangeNotifierProvider<UserDataStore>.value(value: cloudStore),
         ChangeNotifierProvider<WebEntitlementController>(
-          create: (_) => WebEntitlementController()..refresh(),
+          create: (_) => WebEntitlementController(
+                initialPasswordRecovery: launchInfo.isPasswordRecovery,
+                initialAuthError: launchInfo.authErrorMessage,
+              )..refresh(),
         ),
       ],
       child: const ZoomApp(),

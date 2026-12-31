@@ -3,15 +3,30 @@ import 'package:flutter/material.dart';
 import '../core/constants.dart';
 import '../data/models/app_settings.dart';
 import '../data/sync/data_store_port.dart';
-import '../services/pin_hash.dart';
 
 class SettingsController extends ChangeNotifier {
   SettingsController(this._store) {
     _loadFromStore(notify: false);
+    // Observa o store para saber quando o snapshot inicial carregou
+    _store.store?.addListener(_onStoreChanged);
   }
 
   final DataStorePort _store;
   AppSettings settings = AppSettings();
+
+  /// Indica se as configurações já carregaram do Supabase (snapshot inicial).
+  bool get settingsLoaded => _store.canWrite;
+
+  void _onStoreChanged() {
+    // Notifica quando o store carrega/atualiza (ex.: snapshot inicial do Supabase)
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _store.store?.removeListener(_onStoreChanged);
+    super.dispose();
+  }
 
   void _loadFromStore({bool notify = true}) {
     final Map<String, dynamic> stored = _store.mapOf(DbKeys.settings);
@@ -82,7 +97,7 @@ class SettingsController extends ChangeNotifier {
       update((AppSettings s) => s.copyWith(useRoundedCards: value));
 
   /// Volta a aparência original (tema, cores, fonte, opacidade) sem apagar
-  /// dados financeiros, preferências pessoais, e-mail, moeda ou PIN.
+  /// dados financeiros, preferências pessoais, e-mail ou moeda.
   Future<void> resetAppearance() {
     final AppSettings original = AppSettings();
     return update(
@@ -138,51 +153,6 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> markBackupDone() =>
       update((AppSettings s) => s.copyWith(lastBackupAt: DateTime.now()));
-
-  Future<void> setPin({required bool enabled, String? pin}) {
-    final String nextPin = pin ?? '';
-    final String salt = nextPin.isEmpty ? '' : PinHash.newSalt();
-    final String hash = nextPin.isEmpty ? '' : PinHash.hash(nextPin, salt);
-    return update(
-      (AppSettings s) => s.copyWith(
-        pinEnabled: enabled,
-        pin: nextPin,
-        pinHash: hash,
-        pinSalt: salt,
-        pinAttempts: 0,
-        pinLockedUntil: null,
-      ),
-    );
-  }
-
-  bool get pinLocked {
-    final DateTime? until = settings.pinLockedUntil;
-    return until != null && until.isAfter(DateTime.now());
-  }
-
-  Duration get pinLockRemaining {
-    final DateTime? until = settings.pinLockedUntil;
-    if (until == null) return Duration.zero;
-    final Duration remaining = until.difference(DateTime.now());
-    return remaining.isNegative ? Duration.zero : remaining;
-  }
-
-  Future<void> registerFailedPinAttempt() {
-    final int next = settings.pinAttempts + 1;
-    if (next >= SecurityRules.maxPinAttempts) {
-      return update(
-        (AppSettings s) => s.copyWith(
-          pinAttempts: 0,
-          pinLockedUntil: DateTime.now().add(SecurityRules.pinLockout),
-        ),
-      );
-    }
-    return update((AppSettings s) => s.copyWith(pinAttempts: next));
-  }
-
-  Future<void> clearPinAttempts() => update(
-        (AppSettings s) => s.copyWith(pinAttempts: 0, pinLockedUntil: null),
-      );
 
   Future<void> setCurrency(String code) =>
       update((AppSettings s) => s.copyWith(currencyCode: code));

@@ -22,6 +22,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
   bool _submitting = false;
   String? _message;
   bool _messageIsError = true;
+  bool showedControllerError = false;
 
   @override
   void dispose() {
@@ -187,6 +188,24 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
+    final WebEntitlementController controller =
+        context.watch<WebEntitlementController>();
+
+    // Mostrar erro do controller (ex.: link de recuperação expirado) como
+    // mensagem não-bloqueante; limpar ao interagir.
+    final String? controllerError = controller.errorMessage;
+    if (controllerError != null && !showedControllerError) {
+      showedControllerError = true;
+      _message = controllerError;
+      _messageIsError = true;
+    }
+    // Limpar mensagem do controller ao digitar nos campos.
+    void clearControllerError() {
+      if (showedControllerError) {
+        showedControllerError = false;
+        controller.clearErrorMessage();
+      }
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF080911),
@@ -246,6 +265,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                           }
                           return null;
                         },
+                        onChanged: (_) => clearControllerError(),
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
@@ -272,6 +292,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                           return null;
                         },
                         onFieldSubmitted: (_) => _submit(),
+                        onChanged: (_) => clearControllerError(),
                       ),
                       if (!_register)
                         Align(

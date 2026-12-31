@@ -188,7 +188,6 @@ void main() {
     }
     expect(snapshot.settings?['userName'], 'Rodrigo');
     expect(snapshot.settings?['onboardingDone'], isTrue);
-    expect(snapshot.settings?['pin'], '');
   });
 
   test('UserDataStore.bindUser preserva snapshot parseado da RPC', () async {

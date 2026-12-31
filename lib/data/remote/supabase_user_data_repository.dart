@@ -250,16 +250,12 @@ class SupabaseUserDataRepository implements UserDataRepository {
   @override
   Future<DateTime> saveSettings(
     String userId,
-    Map<String, dynamic> settings, {
-    String? pinHash,
-    String? pinSalt,
-  }) async {
+    Map<String, dynamic> settings,
+  ) async {
     _requireIdentity(userId);
     final Map<String, dynamic> row = _mapper.toRemoteSettings(
       userId,
       settings,
-      pinHash: pinHash,
-      pinSalt: pinSalt,
     );
     final List<Map<String, dynamic>> saved = await _client
         .from(SupabaseRowMapper.settingsTable)

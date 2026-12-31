@@ -16,6 +16,13 @@
   <link rel="manifest" href="manifest.json">
 
   <title>ZOOM — Gestor Financeiro</title>
+  <script>
+    // Capturar a URL bruta (com hash) O MAIS CEDO POSSÍVEL, antes de qualquer
+    // outro script executar. Isso permite detectar links de recuperação de senha
+    // (#type=recovery) e erros (#error=access_denied&error_code=otp_expired)
+    // que seriam removidos pelo clearAuthUrlParameters do supabase_flutter.
+    window.__zoom_launch_url = window.location.href;
+  </script>
   <style>
     html, body {
       margin: 0;

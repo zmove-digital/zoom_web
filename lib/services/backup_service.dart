@@ -7,9 +7,8 @@ import '../core/constants.dart';
 import '../core/files/export_file.dart';
 import '../core/files/platform_file.dart';
 import '../data/sync/data_store_port.dart';
-import 'backup_crypto.dart';
 
-enum RestoreOutcome { ok, needsPin, wrongPinOrCorrupted, invalid }
+enum RestoreOutcome { ok, invalid }
 
 class BackupService {
   BackupService(this._store);
@@ -26,10 +25,8 @@ class BackupService {
     };
   }
 
-  String _encodedBackup({String? pin}) {
-    final bool protect = pin != null && pin.isNotEmpty;
-    final Map<String, dynamic> payload =
-        protect ? BackupCrypto.encrypt(buildPayload(), pin) : buildPayload();
+  String _encodedBackup() {
+    final Map<String, dynamic> payload = buildPayload();
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
@@ -41,10 +38,9 @@ class BackupService {
 
   Future<void> shareBackup({
     String? email,
-    String? pin,
     String? destination,
   }) async {
-    final String encoded = _encodedBackup(pin: pin);
+    final String encoded = _encodedBackup();
     final String filename = 'zoom_backup_${_stamp()}.json';
     final String subject =
         'Backup ZOOM - ${DateTime.now().toIso8601String().substring(0, 10)}';
@@ -56,12 +52,6 @@ class BackupService {
     }
     if (email != null && email.isNotEmpty) {
       body.write('\n\nDica: envie para $email.');
-    }
-    if (pin != null && pin.isNotEmpty) {
-      body.write(
-        '\n\nEste arquivo está protegido pelo PIN do app. '
-        'Para restaurar, informe o mesmo PIN.',
-      );
     }
 
     await exportFile(
@@ -91,21 +81,14 @@ class BackupService {
     return readPlatformTextFile(path);
   }
 
-  Future<RestoreOutcome> restoreFromRaw(String raw, {String? pin}) async {
+  Future<RestoreOutcome> restoreFromRaw(String raw) async {
     Map<String, dynamic> decoded;
     try {
       decoded = jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {
       return RestoreOutcome.invalid;
     }
-    Map<String, dynamic> payload = decoded;
-    if (BackupCrypto.isEncrypted(decoded)) {
-      if (pin == null || pin.isEmpty) return RestoreOutcome.needsPin;
-      final Map<String, dynamic>? plain = BackupCrypto.decrypt(decoded, pin);
-      if (plain == null) return RestoreOutcome.wrongPinOrCorrupted;
-      payload = plain;
-    }
-    final Object? data = payload['data'];
+    final Object? data = decoded['data'];
     if (data is! Map) return RestoreOutcome.invalid;
     try {
       await _store.restoreSnapshot(data.cast<String, dynamic>());

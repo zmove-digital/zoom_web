@@ -9,7 +9,7 @@ class UserDataSnapshot {
   /// Mapeado por `DbKeys.*` (transactions, categories, accounts, ...).
   final Map<String, List<Map<String, dynamic>>> collections;
 
-  /// Configurações do usuário em JSON camelCase (sem PIN em texto plano).
+  /// Configurações do usuário em JSON camelCase.
   final Map<String, dynamic>? settings;
 
   /// Versão (`updated_at` do servidor) por coleção e ID de registro.
@@ -58,8 +58,6 @@ abstract class UserDataRepository {
 
   Future<DateTime> saveSettings(
     String userId,
-    Map<String, dynamic> settings, {
-    String? pinHash,
-    String? pinSalt,
-  });
+    Map<String, dynamic> settings,
+  );
 }

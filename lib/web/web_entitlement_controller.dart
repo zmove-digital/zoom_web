@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
+import 'web_password_recovery_link.dart';
 
 /// Estado do acesso ao ZOOM Web.
 enum WebAccessState {
@@ -74,26 +75,59 @@ class PixPayment {
 /// Controla auth + verificação de assinatura no Supabase (web only).
 /// O trial de 7 dias é iniciado e validado no servidor.
 class WebEntitlementController extends ChangeNotifier {
-  WebEntitlementController({http.Client? httpClient})
-    : _client = httpClient ?? http.Client() {
+  WebEntitlementController({
+    http.Client? httpClient,
+    bool initialPasswordRecovery = false,
+    String? initialAuthError,
+  }) : _client = httpClient ?? http.Client() {
     if (isPreview) {
       state = preview == 'paywall'
           ? WebAccessState.expired
           : WebAccessState.active;
       return;
     }
-    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
-      AuthState data,
-    ) {
-      if (data.event == AuthChangeEvent.passwordRecovery) {
-        _passwordRecoveryPending = true;
-        state = WebAccessState.passwordRecovery;
-        errorMessage = null;
-        notifyListeners();
-        return;
-      }
+    _passwordRecoveryPending = initialPasswordRecovery;
+    if (initialPasswordRecovery) {
+      state = WebAccessState.passwordRecovery;
+    } else if (initialAuthError != null) {
+      state = WebAccessState.signedOut;
+      errorMessage = initialAuthError;
+    }
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+      _onAuthStateChanged,
+      onError: _onAuthStreamError,
+    );
+  }
+
+  void _onAuthStateChanged(AuthState data) {
+    if (_disposed) return;
+    if (data.event == AuthChangeEvent.passwordRecovery) {
+      _passwordRecoveryPending = true;
+      state = WebAccessState.passwordRecovery;
+      errorMessage = null;
+      notifyListeners();
+      return;
+    }
+    if (data.event == AuthChangeEvent.signedOut) {
+      _passwordRecoveryPending = false;
       unawaited(refresh());
-    });
+      return;
+    }
+    // Durante a redefinição, tokenRefreshed/userUpdated/initialSession do
+    // próprio link não podem derrubar o usuário para o painel.
+    if (_passwordRecoveryPending) return;
+    unawaited(refresh());
+  }
+
+  void _onAuthStreamError(Object error, StackTrace stackTrace) {
+    if (_disposed) return;
+    debugPrint('Web auth error: $error');
+    _passwordRecoveryPending = false;
+    entitlement = null;
+    currentPix = null;
+    state = WebAccessState.signedOut;
+    errorMessage = friendlyAuthStreamError(error);
+    notifyListeners();
   }
 
   /// Modo de prévia para testar o layout sem Supabase/Mercado Pago.
@@ -115,6 +149,8 @@ class WebEntitlementController extends ChangeNotifier {
   bool busy = false;
   PixPayment? currentPix;
   bool _passwordRecoveryPending = false;
+  bool _disposed = false;
+  int _refreshSeq = 0;
 
   User? get user =>
       isPreview ? null : Supabase.instance.client.auth.currentUser;
@@ -131,34 +167,43 @@ class WebEntitlementController extends ChangeNotifier {
 
   Map<String, String> get _headers => <String, String>{
     'apikey': SupabaseConfig.anonKey,
-    'Authorization': 'Bearer ${accessToken ?? SupabaseConfig.anonKey}',
+    'Authorization': 'Bearer $accessToken',
     'Content-Type': 'application/json',
   };
 
   Future<void> refresh() async {
+    final int seq = ++_refreshSeq;
     if (isPreview) {
       state = preview == 'paywall'
           ? WebAccessState.expired
           : WebAccessState.active;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
       return;
     }
     if (_passwordRecoveryPending) {
       state = WebAccessState.passwordRecovery;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
       return;
     }
     if (user == null) {
       entitlement = null;
       currentPix = null;
       state = WebAccessState.signedOut;
-      notifyListeners();
+      // Manter errorMessage se houver (ex.: link expirado na abertura)
+      if (!_disposed) notifyListeners();
+      return;
+    }
+
+    // Se não há access token válido, a sessão ainda não está pronta.
+    // Retorna early e aguarda o próximo ciclo de refresh (quando o token chegar).
+    if (accessToken == null || accessToken!.isEmpty) {
+      if (!_disposed) notifyListeners();
       return;
     }
 
     busy = true;
     errorMessage = null;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
 
     try {
       final http.Response response = await _client.post(
@@ -166,12 +211,18 @@ class WebEntitlementController extends ChangeNotifier {
         headers: _headers,
         body: '{}',
       );
+      if (_disposed || seq != _refreshSeq || _passwordRecoveryPending) {
+        return;
+      }
       if (response.statusCode != 200) {
         throw StateError(
           'Falha ao verificar assinatura (${response.statusCode}): ${response.body}',
         );
       }
       final Map<String, dynamic> json = _decode(response.bodyBytes);
+      if (_disposed || seq != _refreshSeq || _passwordRecoveryPending) {
+        return;
+      }
       entitlement = WebEntitlement.fromJson(json);
       if (!entitlement!.unlocked) {
         state = WebAccessState.expired;
@@ -181,11 +232,16 @@ class WebEntitlementController extends ChangeNotifier {
         state = WebAccessState.trial;
       }
     } catch (error) {
+      if (_disposed || seq != _refreshSeq || _passwordRecoveryPending) {
+        return;
+      }
       errorMessage = error.toString();
       state = WebAccessState.error;
     } finally {
-      busy = false;
-      notifyListeners();
+      if (!_disposed && seq == _refreshSeq) {
+        busy = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -267,10 +323,19 @@ class WebEntitlementController extends ChangeNotifier {
       await refresh();
       return null;
     } on AuthException catch (e) {
+      if (_passwordRecoveryPending) {
+        state = WebAccessState.passwordRecovery;
+        if (!_disposed) notifyListeners();
+      }
       return _friendlyAuthError(e.message);
     } catch (e) {
       return 'Não foi possível atualizar a senha: $e';
     }
+  }
+
+  void clearErrorMessage() {
+    if (errorMessage == null) return;
+    errorMessage = null;
   }
 
   Future<void> signOut() async {
@@ -328,31 +393,12 @@ class WebEntitlementController extends ChangeNotifier {
     return Map<String, dynamic>.from(decoded as Map);
   }
 
-    String _friendlyAuthError(String message) {
-    final String lower = message.toLowerCase();
-    if (lower.contains('invalid login credentials')) {
-      return 'E-mail ou senha incorretos.';
-    }
-    if (lower.contains('email not confirmed')) {
-      return 'Confirme seu e-mail antes de entrar.';
-    }
-    if (lower.contains('user already registered')) {
-      return 'Este e-mail já tem conta. Faça login.';
-    }
-    if (lower.contains('password should be at least')) {
-      return 'A senha deve ter pelo menos 6 caracteres.';
-    }
-    if (lower.contains('same password')) {
-      return 'A nova senha deve ser diferente da senha atual.';
-    }
-    if (lower.contains('otp') && lower.contains('expired')) {
-      return 'O link de recuperação expirou. Solicite um novo e-mail.';
-    }
-    return message;
-  }
+  String _friendlyAuthError(String message) =>
+      friendlyAuthExceptionMessage(message);
 
   @override
   void dispose() {
+    _disposed = true;
     _authSubscription?.cancel();
     _client.close();
     super.dispose();

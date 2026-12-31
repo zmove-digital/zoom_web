@@ -10,7 +10,6 @@ import 'state/settings_controller.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/paywall/paywall_screen.dart';
 import 'screens/shell/app_shell.dart';
-import 'screens/lock/lock_screen.dart';
 import 'screens/splash/splash_screen.dart';
 import 'web/desktop/desktop_shell.dart';
 import 'web/web_auth_screen.dart';
@@ -86,14 +85,16 @@ class _Root extends StatelessWidget {
       }
     }
 
+    // Aguarda carregar configurações antes de verificar onboarding/paywall
+    if (!settings.settingsLoaded) {
+      return const _WebLoading(message: 'Carregando configurações...');
+    }
+
     if (!inPreview && !settings.settings.onboardingDone) {
       return const OnboardingScreen();
     }
     if (entitlement.showPaywall) {
       return const PaywallScreen();
-    }
-    if (settings.settings.pinEnabled && settings.settings.pin.isNotEmpty) {
-      return const LockScreen();
     }
     if (kIsWeb) {
       return const WebReminderWatcher(child: DesktopShell());

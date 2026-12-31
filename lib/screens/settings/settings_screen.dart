@@ -47,8 +47,6 @@ class SettingsScreen extends StatelessWidget {
           SizedBox(height: 16),
           _BackupSection(),
           SizedBox(height: 16),
-          _PrivacySection(),
-          SizedBox(height: 16),
           _AboutSection(),
         ],
       ),
@@ -666,8 +664,6 @@ class _BackupSection extends StatelessWidget {
     final AgendaController agenda = context.read<AgendaController>();
     final ReminderController reminders = context.read<ReminderController>();
     final DateTime? last = settings.settings.lastBackupAt;
-    final bool protectBackup =
-        settings.settings.pinEnabled && settings.settings.pin.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -714,7 +710,6 @@ class _BackupSection extends StatelessWidget {
                     last == null
                         ? 'Nunca enviado'
                         : 'Último: ${DateHelpers.dateTime.format(last)}',
-                    if (protectBackup) 'protegido pelo PIN',
                   ].join(' • '),
                 ),
                 onTap: () async {
@@ -730,7 +725,6 @@ class _BackupSection extends StatelessWidget {
                         destination == 'E-mail'
                             ? settings.settings.backupEmail
                             : null,
-                    pin: protectBackup ? settings.settings.pin : null,
                     destination: destination,
                   );
                   await settings.markBackupDone();
@@ -885,16 +879,6 @@ class _BackupSection extends StatelessWidget {
       return;
     }
     RestoreOutcome outcome = await backup.restoreFromRaw(raw);
-    if (outcome == RestoreOutcome.needsPin) {
-      if (!context.mounted) return;
-      final String? pin = await _pinDialog(
-        context,
-        'PIN do backup',
-        'Este backup está protegido. Informe o mesmo PIN usado no app.',
-      );
-      if (pin == null || pin.isEmpty) return;
-      outcome = await backup.restoreFromRaw(raw, pin: pin);
-    }
     if (!context.mounted) return;
     if (outcome == RestoreOutcome.ok) {
       settings.reload();
@@ -904,50 +888,11 @@ class _BackupSection extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Backup restaurado com sucesso!')),
       );
-    } else if (outcome == RestoreOutcome.wrongPinOrCorrupted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PIN incorreto ou arquivo corrompido')),
-      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Não foi possível restaurar o arquivo')),
       );
     }
-  }
-}
-
-class _PrivacySection extends StatelessWidget {
-  const _PrivacySection();
-
-  @override
-  Widget build(BuildContext context) {
-    final SettingsController settings = context.watch<SettingsController>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const _SectionTitle('Privacidade', icon: Icons.lock_outline),
-        Card(
-          child: Column(
-            children: <Widget>[
-              SwitchListTile(
-                secondary: const Icon(Icons.password),
-                title: const Text('Bloquear com PIN'),
-                subtitle: const Text('Protege o app ao abrir'),
-                value: settings.settings.pinEnabled,
-                onChanged: (bool v) async {
-                  if (!v) {
-                    await settings.setPin(enabled: false, pin: '');
-                    return;
-                  }
-                  final String? pin = await _setPinDialog(context);
-                  if (pin != null) await settings.setPin(enabled: true, pin: pin);
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -1021,117 +966,6 @@ Future<String?> _textDialog(
         ),
   );
 }
-
-Future<String?> _setPinDialog(BuildContext context) {
-  final TextEditingController pin = TextEditingController();
-  final TextEditingController confirm = TextEditingController();
-  String? error;
-  return showDialog<String>(
-    context: context,
-    builder:
-        (BuildContext context) => StatefulBuilder(
-          builder:
-              (BuildContext context, StateSetter setState) => AlertDialog(
-                title: const Text('Defina um PIN'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    TextField(
-                      controller: pin,
-                      autofocus: true,
-                      obscureText: true,
-                      keyboardType: TextInputType.number,
-                      maxLength: SecurityRules.pinLength,
-                      decoration: const InputDecoration(
-                        labelText: 'PIN (4 dígitos)',
-                      ),
-                    ),
-                    TextField(
-                      controller: confirm,
-                      obscureText: true,
-                      keyboardType: TextInputType.number,
-                      maxLength: SecurityRules.pinLength,
-                      decoration: const InputDecoration(
-                        labelText: 'Confirme o PIN',
-                      ),
-                    ),
-                    if (error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancelar'),
-                  ),
-                  FilledButton(
-                    onPressed: () {
-                      final String a = pin.text.trim();
-                      final String b = confirm.text.trim();
-                      if (!RegExp(r'^\d{4}$').hasMatch(a)) {
-                        setState(() => error = 'Use exatamente 4 dígitos');
-                        return;
-                      }
-                      if (a != b) {
-                        setState(() => error = 'Os PINs não coincidem');
-                        return;
-                      }
-                      Navigator.pop(context, a);
-                    },
-                    child: const Text('Salvar'),
-                  ),
-                ],
-              ),
-        ),
-  );
-}
-
-Future<String?> _pinDialog(BuildContext context, String title, String message) {
-  final TextEditingController controller = TextEditingController();
-  return showDialog<String>(
-    context: context,
-    builder:
-        (BuildContext context) => AlertDialog(
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(message),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                maxLength: SecurityRules.pinLength,
-                decoration: const InputDecoration(labelText: 'PIN'),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: const Text('Restaurar'),
-            ),
-          ],
-        ),
-  );
-}
-
 Future<void> _pickColor(
   BuildContext context,
   Color initial,

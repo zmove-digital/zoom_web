@@ -755,49 +755,56 @@ class _PanelHeader extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Flexible(
-              child: InkWell(
-                onTap: () => settings.setHideBalance(!hidden),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: hidden
-                        ? DesktopPalette.purple.withValues(alpha: 0.16)
-                        : p.sidebar,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  // Botão Ocultar/Mostrar valores
+                  InkWell(
+                    onTap: () => settings.setHideBalance(!hidden),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: hidden
-                          ? DesktopPalette.purple.withValues(alpha: 0.45)
-                          : p.border,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        hidden
-                            ? Icons.visibility_off_rounded
-                            : Icons.visibility_rounded,
-                        size: 18,
-                        color: hidden ? DesktopPalette.purple : p.muted,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          hidden ? 'Mostrar valores' : 'Ocultar valores',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: hidden ? DesktopPalette.purple : p.text,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+                      decoration: BoxDecoration(
+                        color: hidden
+                            ? DesktopPalette.purple.withValues(alpha: 0.16)
+                            : p.sidebar,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: hidden
+                              ? DesktopPalette.purple.withValues(alpha: 0.45)
+                              : p.border,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            hidden
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded,
+                            size: 18,
+                            color: hidden ? DesktopPalette.purple : p.muted,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              hidden ? 'Mostrar valores' : 'Ocultar valores',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: hidden ? DesktopPalette.purple : p.text,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                ],
               ),
             ),
           ],

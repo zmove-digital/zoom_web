@@ -75,17 +75,25 @@ class HeroCard extends StatelessWidget {
                             ?.copyWith(color: onHero),
                       ),
                       const Spacer(),
-                      IconButton(
-                        onPressed: onToggleHidden,
-                        tooltip: hidden ? 'Mostrar saldo' : 'Ocultar saldo',
-                        visualDensity: VisualDensity.compact,
-                        iconSize: 24,
-                        icon: Icon(
-                          hidden
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          color: onHero,
-                        ),
+                      // Botões empilhados verticalmente
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          // Botão Ocultar/Mostrar
+                          IconButton(
+                            onPressed: onToggleHidden,
+                            tooltip: hidden ? 'Mostrar saldo' : 'Ocultar saldo',
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 24,
+                            icon: Icon(
+                              hidden
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: onHero,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
