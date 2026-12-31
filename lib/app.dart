@@ -48,9 +48,11 @@ class _Root extends StatelessWidget {
     final SettingsController settings = context.watch<SettingsController>();
     final EntitlementService entitlement = context.watch<EntitlementService>();
 
+    bool inPreview = false;
     if (kIsWeb) {
       final WebEntitlementController web =
           context.watch<WebEntitlementController>();
+      inPreview = web.inPreview;
       final UserDataStore? store = context.watch<UserDataStore?>();
       switch (web.state) {
         case WebAccessState.loading:
@@ -64,23 +66,27 @@ class _Root extends StatelessWidget {
           return const WebPaywallScreen();
         case WebAccessState.trial:
         case WebAccessState.active:
+          if (inPreview) break;
           if (store == null) break;
           final String? uid = web.user?.id;
-          // Nunca exibir dados antes de confirmar o dono da sess?o.
+          // Nunca exibir dados antes de confirmar o dono da sessão.
           if (uid == null || !store.isBound || store.userId != uid) {
             return const _WebLoading(message: 'Preparando sua conta segura...');
           }
           if (store.loading) {
             return const _WebLoading(message: 'Sincronizando seus dados...');
           }
-          if (store.lastError != null && store.items('accounts').isEmpty && store.items('transactions').isEmpty) {
-            return const _WebLoading(message: 'Conectando ao Supabase...');
+          if (store.lastError != null) {
+            return _WebSyncError(message: store.lastError!);
+          }
+          if (!store.hasLoadedSnapshot) {
+            return const _WebLoading(message: 'Sincronizando seus dados...');
           }
           break;
       }
     }
 
-    if (!settings.settings.onboardingDone) {
+    if (!inPreview && !settings.settings.onboardingDone) {
       return const OnboardingScreen();
     }
     if (entitlement.showPaywall) {
@@ -93,6 +99,59 @@ class _Root extends StatelessWidget {
       return const WebReminderWatcher(child: DesktopShell());
     }
     return const AppShell();
+  }
+}
+
+
+class _WebSyncError extends StatelessWidget {
+  const _WebSyncError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final WebEntitlementController web = context.read<WebEntitlementController>();
+    final UserDataStore? store = context.read<UserDataStore?>();
+    final String? uid = web.user?.id;
+    return Scaffold(
+      backgroundColor: const Color(0xFF080911),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(Icons.cloud_off_rounded, color: Color(0xFF8B5CF6), size: 42),
+                const SizedBox(height: 16),
+                const Text(
+                  'Não foi possível carregar seus dados',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  message,
+                  style: const TextStyle(color: Colors.white70),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: uid == null || store == null ? null : () => store.bindUser(uid),
+                  child: const Text('Tentar novamente'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: web.signOut,
+                  child: const Text('Sair'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

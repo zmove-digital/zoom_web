@@ -33,18 +33,21 @@ class FinanceController extends ChangeNotifier {
     goals = _store.listOf(DbKeys.goals).map(Goal.fromJson).toList();
     accounts = _store.listOf(DbKeys.accounts).map(Account.fromJson).toList();
 
+    final bool canWrite = _store.canWrite;
     if (categories.isEmpty) {
       categories = SeedData.defaultCategories();
-      _persistCategories();
+      if (canWrite) unawaited(_persistCategories());
     }
     if (accounts.isEmpty) {
       accounts = SeedData.defaultAccounts();
-      _persistAccounts();
+      if (canWrite) unawaited(_persistAccounts());
     }
 
-    _standardizeDefaults();
-    _migrateLegacySettlement();
-    _migrateGoalContributions();
+    if (canWrite) {
+      _standardizeDefaults();
+      _migrateLegacySettlement();
+      _migrateGoalContributions();
+    }
     if (notify) notifyListeners();
   }
 
@@ -523,10 +526,12 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<void> deleteCategory(String id) async {
+    final Set<String> beforeCategories = _ids(categories.map((Category c) => c.id));
+    final Set<String> beforeBudgets = _ids(budgets.map((Budget b) => b.id));
     categories.removeWhere((Category c) => c.id == id);
     budgets.removeWhere((Budget b) => b.categoryId == id);
-    _persistCategories();
-    await _persistBudgets();
+    await _persistCategories(previousIds: beforeCategories);
+    await _persistBudgets(previousIds: beforeBudgets);
     notifyListeners();
   }
 
@@ -600,10 +605,12 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<void> deleteGoal(String id) async {
+    final Set<String> beforeGoals = _ids(goals.map((Goal g) => g.id));
+    final Set<String> beforeTransactions = _ids(transactions.map((Transaction t) => t.id));
     goals.removeWhere((Goal g) => g.id == id);
     transactions.removeWhere((Transaction t) => t.goalId == id);
-    _persistGoals();
-    await _persistTransactions();
+    await _persistGoals(previousIds: beforeGoals);
+    await _persistTransactions(previousIds: beforeTransactions);
     notifyListeners();
   }
 
@@ -626,6 +633,9 @@ class FinanceController extends ChangeNotifier {
   /// restante. Não permite excluir a última conta.
   Future<void> deleteAccount(String id) async {
     if (accounts.length <= 1) return;
+    final Set<String> beforeAccounts = _ids(accounts.map((Account a) => a.id));
+    final Set<String> beforeTransactions = _ids(transactions.map((Transaction t) => t.id));
+    final Set<String> beforeGoals = _ids(goals.map((Goal g) => g.id));
     accounts.removeWhere((Account a) => a.id == id);
     final String fallback = accounts.first.id;
     for (final Transaction t in transactions) {
@@ -651,9 +661,9 @@ class FinanceController extends ChangeNotifier {
               )
               .toList();
     }
-    _persistTransactions();
-    _persistAccounts();
-    await _persistGoals();
+    await _persistTransactions(previousIds: beforeTransactions);
+    await _persistAccounts(previousIds: beforeAccounts);
+    await _persistGoals(previousIds: beforeGoals);
     notifyListeners();
   }
 
@@ -846,11 +856,15 @@ class FinanceController extends ChangeNotifier {
     this.goals = goals;
     this.accounts = accounts;
     _migrateGoalContributions(notify: false, persist: false);
-    await _persistTransactions();
-    await _persistCategories();
-    await _persistBudgets();
-    await _persistGoals();
-    await _persistAccounts();
+    for (final MapEntry<String, List<Map<String, dynamic>>> entry in <String, List<Map<String, dynamic>>>{
+      DbKeys.accounts: accounts.map((Account e) => e.toJson()).toList(),
+      DbKeys.categories: categories.map((Category e) => e.toJson()).toList(),
+      DbKeys.budgets: budgets.map((Budget e) => e.toJson()).toList(),
+      DbKeys.goals: goals.map((Goal e) => e.toJson()).toList(),
+      DbKeys.transactions: transactions.map((Transaction e) => e.toJson()).toList(),
+    }.entries) {
+      await _store.replaceCollection(entry.key, entry.value);
+    }
     notifyListeners();
   }
 
@@ -887,6 +901,6 @@ class FinanceController extends ChangeNotifier {
     _loadFromStore();
   }
 
-  /// Usado quando o store sincronizado troca de usu?rio / recarrega do servidor.
+  /// Usado quando o store sincronizado troca de usuário / recarrega do servidor.
   void reloadFromStore() => _loadFromStore();
 }

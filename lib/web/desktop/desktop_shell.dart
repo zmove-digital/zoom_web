@@ -626,8 +626,8 @@ class _TopBar extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       web.inPreview
-                          ? 'Modo pr?via (sem login)'
-                          : (web.user?.email ?? 'N?o conectada'),
+                          ? 'Modo prévia (sem login)'
+                          : (web.user?.email ?? 'Não conectada'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: p.muted,
                       ),
@@ -665,7 +665,7 @@ class _TopBar extends StatelessWidget {
                   dense: true,
                   leading: Icon(Icons.settings_outlined,
                       color: p.muted, size: 20),
-                  title: const Text('Configura??es'),
+                  title: const Text('Configurações'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -778,7 +778,7 @@ class _DrawerMenu extends StatelessWidget {
   }
 }
 
-/// Central de ajuda com orienta??es sobre dados locais e backup.
+/// Central de ajuda com orientações sobre backup dos dados.
 class _HelpScreen extends StatelessWidget {
   const _HelpScreen();
 
@@ -788,13 +788,13 @@ class _HelpScreen extends StatelessWidget {
     final DesktopPaletteData p = DesktopPalette.of(context);
     const List<(String, String)> faqs = <(String, String)>[
       ('Onde meus dados ficam?',
-          'Os dados ficam apenas no seu navegador/dispositivo (armazenamento local). Nada ? enviado para servidores, exceto o login para validar sua assinatura.'),
-      ('Como fa?o backup?',
-          'Em Configura??es ? Backup dos dados ? Executar backup agora. Guarde o arquivo JSON em local seguro.'),
+          'Seus dados ficam salvos com segurança na nuvem (Supabase), vinculados à sua conta e protegidos por autenticação.'),
+      ('Como faço backup?',
+          'Em Configurações > Backup dos dados > Executar backup agora. Guarde o arquivo JSON em local seguro.'),
       ('Posso usar o mesmo backup no celular?',
-          'Sim. Baixe o backup neste navegador e restaure no app usando a mesma op??o de restaura??o.'),
+          'Sim. Baixe o backup neste navegador e restaure no app usando a mesma opção de restauração.'),
       ('O que acontece se eu limpar os dados do navegador?',
-          'Os dados locais s?o apagados. Por isso, mantenha backups regulares em local seguro.'),
+          'Seus dados ficam no Supabase (nuvem). Ainda assim, mantenha backups regulares em local seguro.'),
     ];
     return SingleChildScrollView(
       padding: const EdgeInsets.all(28),
@@ -813,7 +813,7 @@ class _HelpScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'D?vidas r?pidas sobre o ZOOM na web.',
+                'Dúvidas rápidas sobre o ZOOM na web.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
               ),
               const SizedBox(height: 20),

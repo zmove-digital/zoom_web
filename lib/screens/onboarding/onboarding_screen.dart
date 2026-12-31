@@ -298,7 +298,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             accent: DesktopPalette.blue,
             title: 'Proteção dos dados',
             subtitle: kIsWeb
-                ? 'Seus dados ficam só neste navegador. Para não perdê-los, execute um backup e guarde o arquivo em local seguro.'
+                ? 'Seus dados ficam salvos na nuvem, na sua conta. Você também pode gerar um arquivo de backup JSON quando quiser.'
                 : 'Seus dados ficam só no seu aparelho. Para não perdê-los, você pode gerar um arquivo de backup e enviar para o seu e-mail quando quiser.',
             child: kIsWeb
                 ? null

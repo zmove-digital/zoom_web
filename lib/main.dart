@@ -9,6 +9,7 @@ import 'app.dart';
 import 'core/config/supabase_config.dart';
 import 'data/remote/supabase_user_data_repository.dart';
 import 'data/sync/data_store_port.dart';
+import 'data/sync/session_bind_coordinator.dart';
 import 'data/sync/user_data_store.dart';
 import 'services/backup_service.dart';
 import 'services/entitlement_service.dart';
@@ -33,6 +34,7 @@ Future<void> main() async {
 
   final UserDataStore cloudStore = UserDataStore(
     remote: SupabaseUserDataRepository(),
+    currentUserId: () => Supabase.instance.client.auth.currentUser?.id,
   );
   final DataStorePort store = DataStorePort.synced(cloudStore);
 
@@ -52,45 +54,25 @@ Future<void> main() async {
     reminderController.reloadFromStore();
   }
 
-  String? lastUserId;
-  bool reloadScheduled = false;
-  void scheduleReload() {
-    if (reloadScheduled) return;
-    reloadScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      reloadScheduled = false;
-      reloadAllFromStore();
-    });
-  }
+  final SessionBindCoordinator sessionBind = SessionBindCoordinator(
+    cloudStore,
+    currentUserId: () => Supabase.instance.client.auth.currentUser?.id,
+    onReload: reloadAllFromStore,
+    onReschedule: reminderController.rescheduleAll,
+  );
 
-  Future<void> bindForSession(Session? session) async {
-    final String? nextUserId = session?.user.id;
-    if (nextUserId == lastUserId && cloudStore.userId == nextUserId) {
-      return;
-    }
-    if (nextUserId == null) {
-      lastUserId = null;
-      await cloudStore.signOut();
-      reloadAllFromStore();
-      return;
-    }
-    // Troca de conta: limpa estado em mem?ria antes de carregar o novo usu?rio.
-    if (lastUserId != null && lastUserId != nextUserId) {
-      await cloudStore.signOut();
-      reloadAllFromStore();
-    }
-    lastUserId = nextUserId;
-    await cloudStore.bindUser(nextUserId);
-    reloadAllFromStore();
-    await reminderController.rescheduleAll();
-  }
-
-  unawaited(bindForSession(Supabase.instance.client.auth.currentSession));
+  unawaited(sessionBind.bind(Supabase.instance.client.auth.currentSession?.user.id));
   Supabase.instance.client.auth.onAuthStateChange.listen((AuthState data) {
-    unawaited(bindForSession(data.session));
-    if (data.event == AuthChangeEvent.tokenRefreshed) {
-      scheduleReload();
+    final AuthChangeEvent event = data.event;
+    if (event == AuthChangeEvent.signedOut) {
+      unawaited(sessionBind.bind(null));
+      return;
     }
+    if (event == AuthChangeEvent.tokenRefreshed) {
+      unawaited(sessionBind.onTokenRefreshed());
+      return;
+    }
+    unawaited(sessionBind.bind(data.session?.user.id));
   });
 
   final NotificationService notificationService = NotificationService();

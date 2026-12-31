@@ -7,7 +7,7 @@ import 'package:zoom/state/settings_controller.dart';
 import 'package:zoom/widgets/hero_card.dart';
 
 void main() {
-  test('resetAppearance restaura a apar?ncia e preserva dados do usu?rio', () async {
+  test('resetAppearance restaura a aparência e preserva dados do usuário', () async {
         final DataStorePort db = DataStorePort.memory();
     final SettingsController settings = SettingsController(db);
 

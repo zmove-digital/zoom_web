@@ -52,7 +52,7 @@ class _AccountTransferScreenState extends State<AccountTransferScreen> {
     if (!mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('N?o foi poss?vel fazer a transfer?ncia')),
+        const SnackBar(content: Text('Não foi possível fazer a transferência')),
       );
       return;
     }

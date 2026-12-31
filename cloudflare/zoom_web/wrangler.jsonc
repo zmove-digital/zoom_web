@@ -1,0 +1,10 @@
+{
+  "name": "zoom-web",
+  "account_id": "924dac2926d7f6229d88966d40a53ab1",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../../build/web",
+    "not_found_handling": "single-page-application"
+  }
+}

@@ -79,7 +79,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     const Text(
-                      'Informe seu e-mail. Vamos enviar um link para voc? criar uma nova senha.',
+                      'Informe seu e-mail. Vamos enviar um link para você criar uma nova senha.',
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
                     const SizedBox(height: 14),
@@ -95,7 +95,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                       ),
                       validator: (String? value) {
                         if (value == null || !value.contains('@')) {
-                          return 'Informe um e-mail v?lido';
+                          return 'Informe um e-mail válido';
                         }
                         return null;
                       },
@@ -162,7 +162,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
     setState(() {
       _messageIsError = false;
       _message =
-          'Enviamos um link de recupera??o para o seu e-mail. Abra o link para definir uma nova senha.';
+          'Enviamos um link de recuperação para o seu e-mail. Abra o link para definir uma nova senha.';
     });
   }
 
@@ -332,8 +332,8 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Seus dados financeiros ficam somente neste dispositivo.\n'
-                        'O login serve apenas para validar sua assinatura.',
+                        'Seus dados ficam salvos com segurança na sua conta.\n'
+                        'O login sincroniza seus dados e valida sua assinatura.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: Colors.white54,

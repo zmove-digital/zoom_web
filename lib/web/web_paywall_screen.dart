@@ -60,6 +60,24 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
     _startPolling();
   }
 
+  Future<void> _checkNow() async {
+    setState(() => _localError = null);
+    final WebEntitlementController controller =
+        context.read<WebEntitlementController>();
+    final bool ok = await controller.pollPayment();
+    if (!mounted || ok) return;
+    if (controller.errorMessage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pagamento ainda não confirmado. Você também pode aguardar: '
+            'a tela verifica automaticamente a cada 10 segundos.',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
@@ -242,7 +260,7 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
                         label: const Text('Gerar novo PIX'),
                       ),
                       TextButton.icon(
-                        onPressed: controller.busy ? null : _generatePix,
+                        onPressed: controller.busy ? null : _checkNow,
                         icon: const Icon(Icons.check_circle_outline),
                         label: const Text('Já paguei — verificar agora'),
                       ),
@@ -288,7 +306,7 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
 
   List<Widget> _benefits(ThemeData theme) => <Widget>[
     _benefit(Icons.check, 'Todos os recursos do ZOOM liberados'),
-    _benefit(Icons.check, 'Seus dados continuam só no seu dispositivo'),
+    _benefit(Icons.check, 'Seus dados sincronizados com segurança na nuvem'),
     _benefit(Icons.check, 'Backup criptografado com PIN'),
   ];
 

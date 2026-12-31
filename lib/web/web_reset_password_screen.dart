@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'web_entitlement_controller.dart';
 
-/// Tela de redefini??o de senha (aberta pelo link de recupera??o do Supabase).
+/// Tela de redefinição de senha (aberta pelo link de recuperação do Supabase).
 class WebResetPasswordScreen extends StatefulWidget {
   const WebResetPasswordScreen({super.key});
 
@@ -44,7 +44,7 @@ class _WebResetPasswordScreenState extends State<WebResetPasswordScreen> {
       });
       return;
     }
-    // Sucesso: refresh() j? levou o app para o estado autenticado.
+    // Sucesso: refresh() já levou o app para o estado autenticado.
   }
 
   @override
@@ -148,7 +148,7 @@ class _WebResetPasswordScreenState extends State<WebResetPasswordScreen> {
                         ),
                         validator: (String? value) {
                           if (value != _password.text) {
-                            return 'As senhas n?o coincidem';
+                            return 'As senhas não coincidem';
                           }
                           return null;
                         },

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants.dart';
@@ -20,9 +21,106 @@ class SupabaseUserDataRepository implements UserDataRepository {
   final SupabaseRowMapper _mapper;
 
   static const Duration _clockTolerance = Duration(seconds: 2);
+  static const String _snapshotRpc = 'zoom_fetch_account_snapshot';
+
+  /// Nenhuma operação usa um `userId` que não seja o da sessão Supabase ativa.
+  void _requireIdentity(String userId) {
+    final String? authUid = _client.auth.currentUser?.id;
+    if (authUid == null || authUid != userId) {
+      throw StateError('Sessão Supabase não corresponde ao usuário dos dados.');
+    }
+  }
 
   @override
   Future<UserDataSnapshot> fetchAll(String userId) async {
+    _requireIdentity(userId);
+    final Map<String, dynamic>? snapshot = await _tryFetchSnapshotRpc(userId);
+    if (snapshot != null) return _snapshotFromRpc(snapshot);
+    return _fetchAllTables(userId);
+  }
+
+  /// Tenta a leitura atômica em uma única chamada RPC (snapshot único no
+  /// PostgreSQL, com RLS). Retorna `null` se a migration ainda não foi
+  /// aplicada, permitindo fallback compatível com o esquema anterior.
+  Future<Map<String, dynamic>?> _tryFetchSnapshotRpc(String userId) async {
+    try {
+      final dynamic result = await _client.rpc(
+        _snapshotRpc,
+        params: <String, dynamic>{'p_user_id': userId},
+      );
+      if (result == null) {
+        throw StateError('Sessão Supabase não autorizou a leitura dos dados.');
+      }
+      if (result is Map) return result.cast<String, dynamic>();
+      return null;
+    } on PostgrestException catch (e) {
+      final String message = e.message;
+      if (e.code == 'PGRST202' ||
+          message.contains('Could not find the function') ||
+          message.contains('function public.zoom_fetch_account_snapshot')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  UserDataSnapshot _snapshotFromRpc(Map<String, dynamic> snapshot) {
+    return parseSnapshotRpc(snapshot, mapper: _mapper);
+  }
+
+  /// Converte o JSON retornado por `zoom_fetch_account_snapshot` (Migration 004).
+  ///
+  /// A RPC nomeia a maioria das chaves pelo nome lógico da coleção (`DbKeys.*`,
+  /// ex.: `transactions`, `accounts`, `categories`) e apenas agenda, lembretes e
+  /// contribuições pelo nome da tabela (`zoom_agenda_entries`, `zoom_reminders`,
+  /// `zoom_goal_contributions`). Aceita também o nome da tabela como fallback.
+  @visibleForTesting
+  static UserDataSnapshot parseSnapshotRpc(
+    Map<String, dynamic> snapshot, {
+    SupabaseRowMapper mapper = const SupabaseRowMapper(),
+  }) {
+    final Map<String, List<Map<String, dynamic>>> raw =
+        <String, List<Map<String, dynamic>>>{};
+    final Map<String, Map<String, DateTime>> versions =
+        <String, Map<String, DateTime>>{};
+
+    for (final MapEntry<String, String> entry
+        in SupabaseRowMapper.collections.entries) {
+      final List<Map<String, dynamic>> rows =
+          _rowsOf(snapshot[entry.key] ?? snapshot[entry.value]);
+      raw[entry.value] = rows;
+      versions[entry.key] = _versionsOf(rows);
+    }
+    raw[SupabaseRowMapper.goalContributionsTable] =
+        _rowsOf(snapshot[SupabaseRowMapper.goalContributionsTable]);
+
+    final Map<String, List<Map<String, dynamic>>> collections =
+        <String, List<Map<String, dynamic>>>{};
+    for (final String key in SupabaseRowMapper.collections.keys) {
+      collections[key] = mapper.fromRemoteRows(key, raw);
+    }
+
+    final Object? settingsRaw = snapshot['settings'];
+    final Map<String, dynamic>? settings = settingsRaw is Map
+        ? mapper.fromRemoteSettings(settingsRaw.cast<String, dynamic>())
+        : null;
+
+    return UserDataSnapshot(
+      collections: collections,
+      settings: settings,
+      versions: versions,
+    );
+  }
+
+  static List<Map<String, dynamic>> _rowsOf(Object? value) {
+    if (value is! List) return const <Map<String, dynamic>>[];
+    return value
+        .whereType<Map<dynamic, dynamic>>()
+        .map((Map<dynamic, dynamic> e) => e.cast<String, dynamic>())
+        .toList();
+  }
+
+  Future<UserDataSnapshot> _fetchAllTables(String userId) async {
     final Map<String, List<Map<String, dynamic>>> raw =
         <String, List<Map<String, dynamic>>>{};
     final Map<String, Map<String, DateTime>> versions =
@@ -71,6 +169,7 @@ class SupabaseUserDataRepository implements UserDataRepository {
     List<Map<String, dynamic>> items, {
     Map<String, DateTime>? baseVersions,
   }) async {
+    _requireIdentity(userId);
     if (items.isEmpty) return const <String, DateTime>{};
     final Map<String, List<Map<String, dynamic>>> byTable =
         _mapper.toRemoteRows(collection, userId, items);
@@ -135,6 +234,7 @@ class SupabaseUserDataRepository implements UserDataRepository {
     List<String> ids, {
     Map<String, DateTime>? baseVersions,
   }) async {
+    _requireIdentity(userId);
     if (ids.isEmpty) return;
     final String table = SupabaseRowMapper.collections[collection]!;
     final Map<String, DateTime> remoteVersions =
@@ -154,6 +254,7 @@ class SupabaseUserDataRepository implements UserDataRepository {
     String? pinHash,
     String? pinSalt,
   }) async {
+    _requireIdentity(userId);
     final Map<String, dynamic> row = _mapper.toRemoteSettings(
       userId,
       settings,

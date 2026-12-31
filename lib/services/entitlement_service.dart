@@ -7,9 +7,9 @@ import '../data/sync/data_store_port.dart';
 import '../state/settings_controller.dart';
 import 'purchase_gateway.dart';
 
-/// Controle de licen?a/trial.
+/// Controle de licença/trial.
 /// - Web/Supabase: sem enforcement local (acesso controlado por WebEntitlement).
-/// - Mobile (legado): mant?m trial local + Google Play Billing.
+/// - Mobile (legado): mantém trial local + Google Play Billing.
 class EntitlementService extends ChangeNotifier {
   EntitlementService(
     this._store,
@@ -63,7 +63,7 @@ class EntitlementService extends ChangeNotifier {
       _trialStartedAt?.add(const Duration(days: trialDays));
   String get productPrice => _products.isEmpty ? '' : _products.first.price;
   String get productTitle =>
-      _products.isEmpty ? 'Vers?o vital?cia' : _products.first.title;
+      _products.isEmpty ? 'Versão vitalícia' : _products.first.title;
 
   bool get _trialActive {
     final DateTime? end = trialEndsAt;
@@ -106,20 +106,20 @@ class EntitlementService extends ChangeNotifier {
     notifyListeners();
     try {
       if (!await _gateway.isAvailable()) {
-        _message = 'Google Play n?o est? dispon?vel no momento.';
+        _message = 'Google Play não está disponível no momento.';
         return;
       }
       final List<ProductInfo> products = await _gateway.loadProducts(<String>{
         productId,
       });
       if (products.isEmpty) {
-        _message = 'Produto vital?cio n?o encontrado na Play Store.';
+        _message = 'Produto vitalício não encontrado na Play Store.';
         return;
       }
       _products = products;
       final bool started = await _gateway.buy(products.first);
       if (!started) {
-        _message = 'N?o foi poss?vel iniciar a compra.';
+        _message = 'Não foi possível iniciar a compra.';
       }
     } catch (error) {
       _message = 'Erro ao comprar: $error';
@@ -137,7 +137,7 @@ class EntitlementService extends ChangeNotifier {
     try {
       await _gateway.restore();
     } catch (error) {
-      _message = 'N?o foi poss?vel restaurar a compra: $error';
+      _message = 'Não foi possível restaurar a compra: $error';
     } finally {
       _busy = false;
       notifyListeners();
@@ -166,7 +166,7 @@ class EntitlementService extends ChangeNotifier {
         _message = 'Compra ativada! Todos os recursos foram liberados.';
         break;
       case PurchaseState.pending:
-        _message = 'Pagamento pendente. Aguarde a confirma??o do Google Play.';
+        _message = 'Pagamento pendente. Aguarde a confirmação do Google Play.';
         break;
       case PurchaseState.canceled:
         _message = 'Compra cancelada.';

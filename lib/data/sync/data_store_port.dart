@@ -3,8 +3,8 @@ import 'user_data_store.dart';
 
 /// Porta usada pelos controllers.
 ///
-/// Modo Supabase puro: l?/escreve no [UserDataStore] por usu?rio autenticado.
-/// Modo mem?ria: apenas para testes.
+/// Modo Supabase puro: lê/escreve no [UserDataStore] por usuário autenticado.
+/// Modo memória: apenas para testes.
 class DataStorePort {
   DataStorePort.synced(this._store) : _memory = null;
   DataStorePort.memory([Map<String, dynamic>? seed])
@@ -18,6 +18,14 @@ class DataStorePort {
 
   bool get isSynced => _store != null;
   UserDataStore? get store => _store;
+
+  /// Só permite escrita automática (defaults/migrações) quando o snapshot do
+  /// usuário autenticado já foi carregado por completo, ou em modo memória.
+  bool get canWrite {
+    final UserDataStore? store = _store;
+    if (store == null) return true;
+    return store.isBound && store.hasLoadedSnapshot && !store.loading;
+  }
 
   List<Map<String, dynamic>> listOf(String key) {
     final UserDataStore? store = _store;
@@ -60,10 +68,12 @@ class DataStorePort {
       await store.upsertAll(key, value);
       return;
     }
-    _memory![key] = value.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
+    _memory![key] = value
+        .map((Map<String, dynamic> e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
-  /// Persiste lista calculando remo??es (necess?rio para deletes no Supabase).
+  /// Persiste lista calculando remoções (necessário para deletes no Supabase).
   Future<void> setListDiff(
     String key,
     List<Map<String, dynamic>> value, {
@@ -81,7 +91,27 @@ class DataStorePort {
       await store.upsertAll(key, value, deletedIds: deleted);
       return;
     }
-    _memory![key] = value.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
+    _memory![key] = value
+        .map((Map<String, dynamic> e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  /// Substitui uma coleção inteira, removendo do servidor os IDs conhecidos
+  /// que não fazem mais parte do novo conjunto.
+  Future<void> replaceCollection(
+    String key,
+    List<Map<String, dynamic>> value,
+  ) async {
+    final UserDataStore? store = _store;
+    if (store != null) {
+      if (!_isSyncedCollection(key)) return;
+      _requireUser(store);
+      await store.replaceCollection(key, value);
+      return;
+    }
+    _memory![key] = value
+        .map((Map<String, dynamic> e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   Future<void> setMap(String key, Map<String, dynamic> value) async {
@@ -149,7 +179,7 @@ class DataStorePort {
 
   void _requireUser(UserDataStore store) {
     if (!store.isBound) {
-      throw StateError('Nenhum usu?rio autenticado para salvar dados.');
+      throw StateError('Nenhum usuário autenticado para salvar dados.');
     }
   }
 

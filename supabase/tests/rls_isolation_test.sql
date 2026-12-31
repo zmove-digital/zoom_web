@@ -1,7 +1,7 @@
 -- =============================================================================
 -- ZOOM — Teste de isolamento RLS diretamente no PostgreSQL (3 usuários)
 -- =============================================================================
--- Executar no SQL Editor do Supabase DEPOIS das migrations 001 e 002.
+-- Executar no SQL Editor do Supabase DEPOIS das migrations 001 a 007.
 -- Tudo roda dentro de uma transação e termina com ROLLBACK: nenhum registro
 -- de teste permanece no banco.
 --
@@ -14,6 +14,8 @@
 --   6. Nenhum consegue alterar user_id (trigger + RLS).
 --   7. anon não tem acesso às tabelas.
 --   8. zoom_export_account_data() retorna somente os dados do chamador.
+--   9. zoom_fetch_account_snapshot() retorna snapshot atômico só do dono.
+--  10. zoom_sync_state aceita UPDATE (coluna updated_at compatível com trigger).
 -- =============================================================================
 
 begin;
@@ -26,9 +28,34 @@ values
   ('33333333-3333-4333-8333-333333333333', 'authenticated', 'authenticated', 'zoom_rls_c@example.test')
 on conflict (id) do nothing;
 
+-- Limpa res?duos de execu??es anteriores que porventura tenham ficado commitadas (revertido no ROLLBACK)
+do $$
+declare
+  u uuid;
+begin
+  foreach u in array array[
+    '11111111-1111-4111-8111-111111111111'::uuid,
+    '22222222-2222-4222-8222-222222222222'::uuid,
+    '33333333-3333-4333-8333-333333333333'::uuid
+  ] loop
+    delete from public.zoom_goal_contributions where user_id = u;
+    delete from public.zoom_transactions where user_id = u;
+    delete from public.zoom_budgets where user_id = u;
+    delete from public.zoom_reminders where user_id = u;
+    delete from public.zoom_agenda_entries where user_id = u;
+    delete from public.zoom_goals where user_id = u;
+    delete from public.zoom_categories where user_id = u;
+    delete from public.zoom_accounts where user_id = u;
+    delete from public.zoom_sync_state where user_id = u;
+    delete from public.zoom_backup_snapshots where user_id = u;
+    delete from public.zoom_settings where user_id = u;
+  end loop;
+end $$;
+
 create or replace function pg_temp.zoom_act_as(p_user uuid)
 returns void language plpgsql as $$
 begin
+  execute 'reset role';
   perform set_config('request.jwt.claim.sub', p_user::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', p_user::text, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
@@ -46,7 +73,9 @@ declare
     '33333333-3333-4333-8333-333333333333'::uuid
   ];
   v_uid uuid;
+  v_other uuid;
   v_i int;
+  v_count int;
 begin
   for v_i in 1..3 loop
     v_uid := v_users[v_i];
@@ -80,15 +109,28 @@ begin
     values (v_uid, 'Usuário ' || v_i, true)
     on conflict (user_id) do update set user_name = excluded.user_name;
 
-    -- Tentativa de inserir com user_id de outro dono deve falhar
-    begin
-      insert into public.zoom_transactions (user_id, id, type, amount, category_id, date)
-      values (v_users[4 - v_i], 'hijack-insert', 'expense', 1, 'cat-1', now());
-      raise exception 'FALHA: insert com user_id de terceiro foi aceito';
-    exception
-      when check_violation or insufficient_privilege or raise_exception then
-        if sqlerrm like 'FALHA:%' then raise; end if;
-    end;
+    -- Tentativa de inserir com user_id de outro dono: trigger corrige para auth.uid()
+    -- O INSERT "sucede" mas o registro é criado com o proprietário correto (usuário autenticado)
+    v_other := v_users[(v_i % 3) + 1];
+    insert into public.zoom_transactions (user_id, id, type, amount, category_id, date)
+    values (v_other, 'hijack-insert', 'expense', 1, 'cat-1', now());
+
+    -- Verificar que o registro NÃO existe com o user_id de terceiro
+    perform pg_temp.zoom_act_as(v_other);
+    select count(*) into v_count
+    from public.zoom_transactions
+    where user_id = v_other and id = 'hijack-insert';
+    assert v_count = 0, 'Registro NÃO deveria existir com user_id de terceiro';
+
+    -- Verificar que o registro EXISTE com o user_id correto (do usuário autenticado)
+    perform pg_temp.zoom_act_as(v_uid);
+    select count(*) into v_count
+    from public.zoom_transactions
+    where user_id = v_uid and id = 'hijack-insert';
+    assert v_count = 1, 'Registro DEVERIA existir com user_id correto (auth.uid())';
+
+    -- Limpar o registro auxiliar para deixar exatamente 1 lançamento ('tx-1') por usuário
+    delete from public.zoom_transactions where user_id = v_uid and id = 'hijack-insert';
   end loop;
 end $$;
 
@@ -142,6 +184,20 @@ begin
   assert v_export->>'ownerId' = v_a::text, 'exportação retornou owner incorreto';
   assert jsonb_array_length(v_export->'transactions') = 1, 'exportação trouxe lançamentos de outros';
   assert (v_export->'transactions'->0->>'amount')::numeric = 10, 'exportação trouxe valor de outro usuário';
+
+  -- 9: snapshot atômico retorna somente os dados de A e rejeita outro dono
+  v_export := public.zoom_fetch_account_snapshot(v_a);
+  assert v_export is not null and v_export->>'ownerId' = v_a::text, 'snapshot retornou owner incorreto';
+  assert jsonb_array_length(v_export->'transactions') = 1, 'snapshot trouxe lançamentos de outros';
+  assert (v_export->'transactions'->0->>'amount')::numeric = 10, 'snapshot trouxe valor de outro usuário';
+  assert public.zoom_fetch_account_snapshot(v_b) is null, 'snapshot aceitou p_user_id de outro usuário';
+
+  -- 10: zoom_sync_state aceita UPDATE (migration 003 adiciona updated_at)
+  insert into public.zoom_sync_state (user_id, collection, last_synced_at)
+  values (v_a, 'transactions', now());
+  update public.zoom_sync_state set last_synced_at = now() where user_id = v_a;
+  get diagnostics v_count = row_count;
+  assert v_count = 1, 'zoom_sync_state não aceitou UPDATE após migration 003';
 
   -- Troca de conta na mesma sessão: B vê somente seus dados
   perform pg_temp.zoom_act_as(v_b);

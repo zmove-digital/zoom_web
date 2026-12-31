@@ -81,8 +81,8 @@ class SettingsController extends ChangeNotifier {
   Future<void> setRoundedCards(bool value) =>
       update((AppSettings s) => s.copyWith(useRoundedCards: value));
 
-  /// Volta a apar?ncia original (tema, cores, fonte, opacidade) sem apagar
-  /// dados financeiros, prefer?ncias pessoais, e-mail, moeda ou PIN.
+  /// Volta a aparência original (tema, cores, fonte, opacidade) sem apagar
+  /// dados financeiros, preferências pessoais, e-mail, moeda ou PIN.
   Future<void> resetAppearance() {
     final AppSettings original = AppSettings();
     return update(

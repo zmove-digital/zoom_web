@@ -61,13 +61,13 @@ class PixPayment {
   factory PixPayment.fromJson(Map<String, dynamic> json) => PixPayment(
     copiaECola: json['pix_copia_e_cola'] as String? ?? '',
     qrCodeBase64: json['qr_code_base64'] as String? ?? '',
-    paymentId: (json['payment_id'] as num?)?.toInt() ?? 0,
+    paymentId: json['payment_id']?.toString() ?? '',
     expiresAt: json['expires_at'] as String?,
   );
 
   final String copiaECola;
   final String qrCodeBase64;
-  final int paymentId;
+  final String paymentId;
   final String? expiresAt;
 }
 
@@ -236,13 +236,13 @@ class WebEntitlementController extends ChangeNotifier {
       );
       return null;
     } catch (e) {
-      return 'N?o foi poss?vel entrar com Google: $e';
+      return 'Não foi possível entrar com Google: $e';
     }
   }
 
   Future<String?> resetPassword({required String email}) async {
     if (isPreview) {
-      return 'Recupera??o de senha indispon?vel no modo de pr?via.';
+      return 'Recuperação de senha indisponível no modo de prévia.';
     }
     try {
       await Supabase.instance.client.auth.resetPasswordForEmail(
@@ -253,7 +253,7 @@ class WebEntitlementController extends ChangeNotifier {
     } on AuthException catch (e) {
       return _friendlyAuthError(e.message);
     } catch (e) {
-      return 'N?o foi poss?vel enviar o e-mail de recupera??o: $e';
+      return 'Não foi possível enviar o e-mail de recuperação: $e';
     }
   }
 
@@ -269,7 +269,7 @@ class WebEntitlementController extends ChangeNotifier {
     } on AuthException catch (e) {
       return _friendlyAuthError(e.message);
     } catch (e) {
-      return 'N?o foi poss?vel atualizar a senha: $e';
+      return 'Não foi possível atualizar a senha: $e';
     }
   }
 
@@ -337,7 +337,7 @@ class WebEntitlementController extends ChangeNotifier {
       return 'Confirme seu e-mail antes de entrar.';
     }
     if (lower.contains('user already registered')) {
-      return 'Este e-mail j? tem conta. Fa?a login.';
+      return 'Este e-mail já tem conta. Faça login.';
     }
     if (lower.contains('password should be at least')) {
       return 'A senha deve ter pelo menos 6 caracteres.';
@@ -346,7 +346,7 @@ class WebEntitlementController extends ChangeNotifier {
       return 'A nova senha deve ser diferente da senha atual.';
     }
     if (lower.contains('otp') && lower.contains('expired')) {
-      return 'O link de recupera??o expirou. Solicite um novo e-mail.';
+      return 'O link de recuperação expirou. Solicite um novo e-mail.';
     }
     return message;
   }

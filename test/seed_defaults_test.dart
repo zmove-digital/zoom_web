@@ -4,11 +4,10 @@ import 'package:zoom/data/models/account.dart';
 import 'package:zoom/data/models/category.dart';
 import 'package:zoom/data/repositories/seed_data.dart';
 import 'package:zoom/data/sync/data_store_port.dart';
-import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 
 void main() {
-  test('categorias e contas padr?o usam os nomes padronizados', () {
+  test('categorias e contas padrão usam os nomes padronizados', () {
     final categories = SeedData.defaultCategories();
     final accounts = SeedData.defaultAccounts();
 

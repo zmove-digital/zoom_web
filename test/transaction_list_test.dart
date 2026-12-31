@@ -5,7 +5,7 @@ import 'package:zoom/data/sync/data_store_port.dart';
 import 'package:zoom/state/finance_controller.dart';
 
 void main() {
-  test('filtered exclui transfer?ncias ao filtrar por tipo', () async {
+  test('filtered exclui transferências ao filtrar por tipo', () async {
     final DataStorePort db = DataStorePort.memory(<String, dynamic>{
       DbKeys.categories: const <Map<String, dynamic>>[
         <String, dynamic>{

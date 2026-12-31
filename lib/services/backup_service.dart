@@ -59,7 +59,7 @@ class BackupService {
     }
     if (pin != null && pin.isNotEmpty) {
       body.write(
-        '\n\nEste arquivo est? protegido pelo PIN do app. '
+        '\n\nEste arquivo está protegido pelo PIN do app. '
         'Para restaurar, informe o mesmo PIN.',
       );
     }
