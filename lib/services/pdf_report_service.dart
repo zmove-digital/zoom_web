@@ -148,21 +148,26 @@ class PdfReportService {
                 ],
               ),
               pw.NewPage(),
-              _fichaT(
-                income: incomeTotal,
-                expense: expenseTotal,
-                periodLabel: periodLabel,
-                symbol: symbol,
-              ),
-              pw.SizedBox(height: 16),
-              _pieChartAll(
-                groups: groups,
-                symbol: symbol,
-              ),
-              pw.SizedBox(height: 16),
-              _pieChartDespesas(
-                groups: groups,
-                symbol: symbol,
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: <pw.Widget>[
+                  _fichaT(
+                    income: incomeTotal,
+                    expense: expenseTotal,
+                    periodLabel: periodLabel,
+                    symbol: symbol,
+                  ),
+                  pw.SizedBox(height: 16),
+                  _pieChartAll(
+                    groups: groups,
+                    symbol: symbol,
+                  ),
+                  pw.SizedBox(height: 16),
+                  _pieChartDespesas(
+                    groups: groups,
+                    symbol: symbol,
+                  ),
+                ],
               ),
             ],
       ),
@@ -496,7 +501,7 @@ class PdfReportService {
               children: <pw.Widget>[
                 pw.SizedBox(height: 10),
                 pw.Text(
-                  'As 3 maiores despesas',
+                  'As três maiores despesas',
                   style: const pw.TextStyle(
                     fontSize: 10,
                     fontWeight: pw.FontWeight.bold,

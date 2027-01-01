@@ -271,28 +271,16 @@ class _Sidebar extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(compact ? 0 : 20, 22, compact ? 0 : 20, 16),
             child: compact
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.asset(
-                          'assets/branding/logo.png',
-                          width: 40,
-                          height: 40,
-                          fit: BoxFit.cover,
-                        ),
+                ? Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.asset(
+                        'assets/branding/logo.png',
+                        width: 40,
+                        height: 40,
+                        fit: BoxFit.cover,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'ZOOM',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: p.text,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ],
+                    ),
                   )
                 : Row(
                     children: <Widget>[
@@ -303,15 +291,6 @@ class _Sidebar extends StatelessWidget {
                           width: 40,
                           height: 40,
                           fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'ZOOM',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: p.text,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
                         ),
                       ),
                     ],
@@ -412,33 +391,7 @@ class _Sidebar extends StatelessWidget {
                 ),
               ),
             ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 18, vertical: 14),
-            child: compact
-                ? Icon(
-                    Icons.lock_outline_rounded,
-                    size: 18,
-                    color: p.muted,
-                  )
-                : Row(
-                    children: <Widget>[
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        size: 16,
-                        color: p.muted,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Seus dados ficam neste dispositivo',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: p.muted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
+
         ],
       ),
     );

@@ -190,15 +190,6 @@ class _DesktopRail extends StatelessWidget {
                   ),
                 ),
               const Spacer(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Text(
-                  'Seus dados ficam neste dispositivo.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
