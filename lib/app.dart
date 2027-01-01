@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:provider/provider.dart';
 
+import 'core/constants.dart';
 import 'core/theme/app_theme.dart';
 import 'data/sync/data_store_port.dart';
 import 'data/sync/user_data_store.dart';
@@ -45,7 +46,8 @@ class ZoomApp extends StatelessWidget {
 
 /// Widget que restaura os dados padrão (seed) na primeira execução do usuário.
 /// Carrega o backup embutido em assets/seed/default_backup.json e aplica via DataStorePort.
-/// Só executa quando [SettingsController.settings.onboardingDone] é false.
+/// Executa quando o usuário não tem dados financeiros (contas/categorias/lançamentos vazios)
+/// OU quando onboardingDone == false.
 class _InitialDataRestore extends StatefulWidget {
   const _InitialDataRestore({required this.child});
 
@@ -69,8 +71,14 @@ class _InitialDataRestoreState extends State<_InitialDataRestore> {
     final SettingsController settings = context.read<SettingsController>();
     final DataStorePort store = context.read<DataStorePort>();
 
-    // Só restaura se onboardingDone == false
-    if (settings.settings.onboardingDone) {
+    // Verifica se o usuário já tem dados financeiros
+    final bool hasAccounts = store.listOf(DbKeys.accounts).isNotEmpty;
+    final bool hasCategories = store.listOf(DbKeys.categories).isNotEmpty;
+    final bool hasTransactions = store.listOf(DbKeys.transactions).isNotEmpty;
+    final bool hasFinancialData = hasAccounts || hasCategories || hasTransactions;
+
+    // Só restaura se NÃO tem dados financeiros OU onboardingDone == false
+    if (hasFinancialData && settings.settings.onboardingDone) {
       return;
     }
 
