@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart'
     hide colorFromHex, colorToHex;
 import 'package:provider/provider.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../core/constants.dart';
 import '../../core/utils/formatters.dart';
@@ -82,8 +86,68 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _WebAccountSection extends StatelessWidget {
+class _WebAccountSection extends StatefulWidget {
   const _WebAccountSection();
+
+  @override
+  State<_WebAccountSection> createState() => _WebAccountSectionState();
+}
+
+class _WebAccountSectionState extends State<_WebAccountSection> {
+  Future<void> _showPixDialog(BuildContext context, WebEntitlementController web) async {
+    setState(() => web.busy = true);
+    try {
+      final PixPayment? pix = await web.generatePix();
+      if (!mounted) return;
+      if (pix == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(web.errorMessage ?? 'Não foi possível gerar o PIX')),
+        );
+        return;
+      }
+      _startPixPolling(context, web);
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (BuildContext dialogContext) => _PixPaymentDialog(
+          pix: pix,
+          onCopy: (String text) async {
+            await Clipboard.setData(ClipboardData(text: text));
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Código PIX copiado!')),
+              );
+            }
+          },
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => web.busy = false);
+    }
+  }
+
+  void _startPixPolling(BuildContext context, WebEntitlementController web) {
+    Timer.periodic(const Duration(seconds: 10), (Timer timer) async {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (web.entitlement?.unlocked == true) {
+        timer.cancel();
+        if (mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Pagamento confirmado! Acesso liberado.')),
+          );
+        }
+        return;
+      }
+      if (web.state != WebAccessState.trial) {
+        timer.cancel();
+        return;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +186,12 @@ class _WebAccountSection extends StatelessWidget {
                           _ => 'Verificando...',
                         },
                 ),
+                trailing: web.state == WebAccessState.trial && !web.busy
+                    ? const Icon(Icons.pix_outlined, color: Colors.green)
+                    : null,
+                onTap: web.state == WebAccessState.trial && !web.busy
+                    ? () => _showPixDialog(context, web)
+                    : null,
               ),
               if (!web.inPreview) ...<Widget>[
                 const Divider(height: 1),
@@ -884,6 +954,101 @@ class _AboutSection extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+/// Dialog que mostra o PIX gerado (QR Code + copia e cola).
+class _PixPaymentDialog extends StatelessWidget {
+  const _PixPaymentDialog({
+    required this.pix,
+    required this.onCopy,
+  });
+
+  final PixPayment pix;
+  final Future<void> Function(String) onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Pagar com PIX'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'R\$ 9,90 / mês',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (pix.qrCodeBase64.isNotEmpty) ...<Widget>[
+              Center(
+                child: Image.memory(
+                  base64Decode(pix.qrCodeBase64),
+                  width: 200,
+                  height: 200,
+                  fit: BoxFit.contain,
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            Text(
+              'Copia e cola:',
+              style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                pix.copiaECola,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => onCopy(pix.copiaECola),
+                    icon: const Icon(Icons.copy_outlined, size: 18),
+                    label: const Text('Copiar código'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Abra o app do seu banco, escolha "Pagar com PIX" > "Copia e cola" e cole o código acima.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'O app verifica automaticamente a cada 10s. O diálogo fechará quando o pagamento for confirmado.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Fechar'),
         ),
       ],
     );
