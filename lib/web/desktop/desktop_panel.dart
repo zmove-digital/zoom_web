@@ -81,7 +81,12 @@ class DesktopPanel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
           children: <Widget>[
             _PanelHeader(sample: sample),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _MonthSelector(month: month, onChanged: onMonthChanged),
+            ),
+            const SizedBox(height: 20),
             _SummaryGrid(
               cols: cardCols,
               gap: gap,
@@ -658,6 +663,97 @@ class _DonutContent extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _MonthSelector extends StatelessWidget {
+  const _MonthSelector({required this.month, required this.onChanged});
+
+  final DateTime month;
+  final ValueChanged<DateTime> onChanged;
+
+  String _monthLabel(DateTime d) {
+    const List<String> months = <String>[
+      'janeiro',
+      'fevereiro',
+      'março',
+      'abril',
+      'maio',
+      'junho',
+      'julho',
+      'agosto',
+      'setembro',
+      'outubro',
+      'novembro',
+      'dezembro',
+    ];
+    final String m = months[(d.month - 1).clamp(0, 11)];
+    return '$m ${d.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final DesktopPaletteData p = DesktopPalette.of(context);
+    final String label = _monthLabel(month);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: p.sidebar,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          IconButton(
+            tooltip: 'Mês anterior',
+            onPressed: () => onChanged(DateTime(month.year, month.month - 1, 1)),
+            icon: Icon(Icons.chevron_left, color: p.text),
+            visualDensity: VisualDensity.compact,
+          ),
+          InkWell(
+            onTap: () async {
+              final DateTime? picked = await showDatePicker(
+                context: context,
+                initialDate: DateTime(month.year, month.month, 1),
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+                helpText: 'Selecionar mês',
+                initialDatePickerMode: DatePickerMode.year,
+              );
+              if (picked != null) {
+                onChanged(DateTime(picked.year, picked.month, 1));
+              }
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.calendar_month_outlined, size: 18, color: p.muted),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Próximo mês',
+            onPressed: () => onChanged(DateTime(month.year, month.month + 1, 1)),
+            icon: Icon(Icons.chevron_right, color: p.text),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
     );
   }
 }
