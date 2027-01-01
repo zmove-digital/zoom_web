@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'data/sync/data_store_port.dart';
 import 'data/sync/user_data_store.dart';
 import 'services/entitlement_service.dart';
 import 'state/settings_controller.dart';
@@ -36,6 +40,78 @@ class ZoomApp extends StatelessWidget {
       themeMode: settings.themeMode,
       home: const SplashScreen(child: _Root()),
     );
+  }
+}
+
+/// Widget que restaura os dados padrão (seed) na primeira execução do usuário.
+/// Carrega o backup embutido em assets/seed/default_backup.json e aplica via DataStorePort.
+/// Só executa quando [SettingsController.settings.onboardingDone] é false.
+class _InitialDataRestore extends StatefulWidget {
+  const _InitialDataRestore({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_InitialDataRestore> createState() => _InitialDataRestoreState();
+}
+
+class _InitialDataRestoreState extends State<_InitialDataRestore> {
+  bool _restoring = false;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeRestore();
+  }
+
+  Future<void> _maybeRestore() async {
+    final SettingsController settings = context.read<SettingsController>();
+    final DataStorePort store = context.read<DataStorePort>();
+
+    // Só restaura se onboardingDone == false
+    if (settings.settings.onboardingDone) {
+      return;
+    }
+
+    setState(() {
+      _restoring = true;
+      _error = '';
+    });
+
+    try {
+      // Carrega o backup padrão do asset
+      final String raw = await rootBundle.loadString('assets/seed/default_backup.json');
+      final Map<String, dynamic> decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final Object? data = decoded['data'];
+      if (data is! Map) {
+        throw FormatException('Formato de backup inválido: chave "data" ausente');
+      }
+
+      // Restaura os dados (contas, categorias, transações, metas, etc.)
+      await store.restoreSnapshot(data.cast<String, dynamic>());
+
+      // Marca onboarding como concluído
+      await settings.setOnboardingDone(true);
+    } catch (e) {
+      _error = 'Falha ao preparar dados iniciais: $e';
+      // Em caso de erro, prossegue mesmo assim para não travar o app
+    } finally {
+      if (mounted) {
+        setState(() => _restoring = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_restoring) {
+      return const _WebLoading(message: 'Preparando seus dados iniciais...');
+    }
+    if (_error.isNotEmpty) {
+      return _WebSyncError(message: _error);
+    }
+    return widget.child;
   }
 }
 
@@ -90,16 +166,16 @@ class _Root extends StatelessWidget {
       return const _WebLoading(message: 'Carregando configurações...');
     }
 
-    if (!inPreview && !settings.settings.onboardingDone) {
-      return const OnboardingScreen();
-    }
-    if (entitlement.showPaywall) {
-      return const PaywallScreen();
-    }
-    if (kIsWeb) {
-      return const WebReminderWatcher(child: DesktopShell());
-    }
-    return const AppShell();
+    // Wrapper que restaura dados padrão na primeira vez
+    final Widget afterOnboarding = !inPreview && !settings.settings.onboardingDone
+        ? const OnboardingScreen()
+        : (entitlement.showPaywall
+            ? const PaywallScreen()
+            : (kIsWeb
+                ? const WebReminderWatcher(child: DesktopShell())
+                : const AppShell()));
+
+    return _InitialDataRestore(child: afterOnboarding);
   }
 }
 

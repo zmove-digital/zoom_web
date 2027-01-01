@@ -69,6 +69,11 @@ class SettingsController extends ChangeNotifier {
     );
   }
 
+  /// Marca onboarding como concluído (usado ao restaurar seed padrão).
+  Future<void> setOnboardingDone(bool done) {
+    return update((AppSettings s) => s.copyWith(onboardingDone: done));
+  }
+
   Future<void> setThemeMode(AppThemeMode mode) =>
       update((AppSettings s) => s.copyWith(themeMode: mode));
 

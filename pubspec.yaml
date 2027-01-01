@@ -55,6 +55,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+    - assets/seed/default_backup.json
   fonts:
     - family: Poppins
       fonts:
