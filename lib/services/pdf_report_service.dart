@@ -41,6 +41,7 @@ class PdfReportService {
       type: TransactionType.income,
       from: from,
       to: to,
+      excludeTransfers: true,
     )) {
       incomeTotal += t.amount;
     }
@@ -49,6 +50,7 @@ class PdfReportService {
       type: TransactionType.expense,
       from: from,
       to: to,
+      excludeTransfers: true,
     )) {
       expenseTotal += t.amount;
     }

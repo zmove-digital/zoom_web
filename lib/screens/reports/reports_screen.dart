@@ -224,7 +224,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final String sym = settings.currencySymbol;
 
     final (DateTime from, DateTime to) = _range();
-    final List<Transaction> list = finance.filtered(from: from, to: to);
+    final List<Transaction> list = finance.filtered(
+      from: from,
+      to: to,
+      excludeTransfers: true,
+    );
     final double income = finance.sumFor(list, TransactionType.income);
     final double expense = finance.sumFor(list, TransactionType.expense);
     final double balance = income - expense;
@@ -512,6 +516,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final List<Transaction> month = finance.filtered(
       from: DateHelpers.startOfMonth(now),
       to: DateHelpers.endOfMonth(now),
+      excludeTransfers: true,
     );
     final double income = finance.sumFor(month, TransactionType.income);
     final double expense = finance.sumFor(month, TransactionType.expense);
@@ -980,8 +985,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         categoryId: id,
         from: from,
         to: to,
-      ).where((Transaction t) => !t.isTransfer).toList()
-        ..sort((Transaction a, Transaction b) => a.date.compareTo(b.date));
+        excludeTransfers: true,
+      )..sort((Transaction a, Transaction b) => a.date.compareTo(b.date));
       if (items.isEmpty) continue;
       double total = 0;
       for (final Transaction t in items) {

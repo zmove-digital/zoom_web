@@ -32,10 +32,11 @@ class DesktopPanel extends StatelessWidget {
 
     final DateTime from = DateHelpers.startOfMonth(month);
     final DateTime to = DateHelpers.endOfMonth(month);
-    final List<Transaction> monthTx = finance
-        .filtered(from: from, to: to)
-        .where((Transaction t) => !t.isTransfer)
-        .toList();
+    final List<Transaction> monthTx = finance.filtered(
+      from: from,
+      to: to,
+      excludeTransfers: true,
+    );
 
     final double income = sample
         ? 5200

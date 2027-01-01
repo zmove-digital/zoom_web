@@ -96,11 +96,12 @@ class FinanceController extends ChangeNotifier {
     DateTime? to,
     String? search,
     bool ascending = true,
-    bool excludeTransfers = true,
+    bool excludeTransfers = false,
   }) {
     Iterable<Transaction> result = transactions;
     if (type != null) {
-      result = result.where((Transaction t) => (!excludeTransfers || !t.isTransfer) && t.type == type);
+      // Ao filtrar por tipo, SEMPRE exclui transfers (transfer tem tipo expense mas não é despesa real)
+      result = result.where((Transaction t) => !t.isTransfer && t.type == type);
     } else if (excludeTransfers) {
       result = result.where((Transaction t) => !t.isTransfer);
     }
