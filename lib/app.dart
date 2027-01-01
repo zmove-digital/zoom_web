@@ -77,8 +77,11 @@ class _InitialDataRestoreState extends State<_InitialDataRestore> {
     final bool hasTransactions = store.listOf(DbKeys.transactions).isNotEmpty;
     final bool hasFinancialData = hasAccounts || hasCategories || hasTransactions;
 
+    debugPrint('[SeedRestore] hasAccounts=$hasAccounts, hasCategories=$hasCategories, hasTransactions=$hasTransactions, onboardingDone=${settings.settings.onboardingDone}');
+
     // Só restaura se NÃO tem dados financeiros OU onboardingDone == false
     if (hasFinancialData && settings.settings.onboardingDone) {
+      debugPrint('[SeedRestore] SKIP: user already has financial data and onboardingDone=true');
       return;
     }
 
@@ -89,20 +92,33 @@ class _InitialDataRestoreState extends State<_InitialDataRestore> {
 
     try {
       // Carrega o backup padrão do asset
+      debugPrint('[SeedRestore] Loading asset...');
       final String raw = await rootBundle.loadString('assets/seed/default_backup.json');
+      debugPrint('[SeedRestore] Asset loaded, length=${raw.length}');
       final Map<String, dynamic> decoded = jsonDecode(raw) as Map<String, dynamic>;
       final Object? data = decoded['data'];
       if (data is! Map) {
         throw FormatException('Formato de backup inválido: chave "data" ausente');
       }
+      debugPrint('[SeedRestore] Backup data keys: ${data.keys.toList()}');
 
       // Restaura os dados (contas, categorias, transações, metas, etc.)
+      debugPrint('[SeedRestore] Calling restoreSnapshot...');
       await store.restoreSnapshot(data.cast<String, dynamic>());
+      debugPrint('[SeedRestore] restoreSnapshot completed');
+
+      // Verifica se os dados foram restaurados
+      final int accCount = store.listOf(DbKeys.accounts).length;
+      final int catCount = store.listOf(DbKeys.categories).length;
+      final int txCount = store.listOf(DbKeys.transactions).length;
+      debugPrint('[SeedRestore] After restore: accounts=$accCount, categories=$catCount, transactions=$txCount');
 
       // Marca onboarding como concluído
       await settings.setOnboardingDone(true);
-    } catch (e) {
+      debugPrint('[SeedRestore] onboardingDone set to true');
+    } catch (e, st) {
       _error = 'Falha ao preparar dados iniciais: $e';
+      debugPrint('[SeedRestore] ERROR: $e\n$st');
       // Em caso de erro, prossegue mesmo assim para não travar o app
     } finally {
       if (mounted) {
