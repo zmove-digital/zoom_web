@@ -366,7 +366,7 @@ class _AppearanceSection extends StatelessWidget {
                 leading: const Icon(Icons.person_outlined),
                 title: const Text('Foto de perfil'),
                 subtitle: Text(
-                  settings.settings.profileImagePath == null 
+                  settings.settings.profileImagePath == null
                       ? 'Sem foto'
                       : settings.settings.profileImagePath!.isEmpty
                       ? 'Sem foto'
@@ -375,7 +375,7 @@ class _AppearanceSection extends StatelessWidget {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    if (settings.settings.profileImagePath != null && 
+                    if (settings.settings.profileImagePath != null &&
                         settings.settings.profileImagePath!.isNotEmpty)
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
@@ -958,6 +958,7 @@ class _AboutSection extends StatelessWidget {
       ],
     );
   }
+}
 
 /// Dialog que mostra o PIX gerado (QR Code + copia e cola).
 class _PixPaymentDialog extends StatelessWidget {
@@ -1055,6 +1056,7 @@ class _PixPaymentDialog extends StatelessWidget {
   }
 }
 
+/// Funções auxiliares de nível superior (top-level).
 Future<String?> _textDialog(
   BuildContext context,
   String title,
@@ -1087,6 +1089,7 @@ Future<String?> _textDialog(
         ),
   );
 }
+
 Future<void> _pickColor(
   BuildContext context,
   Color initial,
