@@ -439,14 +439,14 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
             SegmentedButton<TransactionType>(
               segments: const <ButtonSegment<TransactionType>>[
                 ButtonSegment<TransactionType>(
-                  value: TransactionType.expense,
-                  label: Text('Despesa'),
-                  icon: Icon(Icons.arrow_downward),
-                ),
-                ButtonSegment<TransactionType>(
                   value: TransactionType.income,
                   label: Text('Receita'),
                   icon: Icon(Icons.arrow_upward),
+                ),
+                ButtonSegment<TransactionType>(
+                  value: TransactionType.expense,
+                  label: Text('Despesa'),
+                  icon: Icon(Icons.arrow_downward),
                 ),
               ],
               selected: <TransactionType>{_type},
