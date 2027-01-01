@@ -351,16 +351,7 @@ class _WebAuthScreenState extends State<WebAuthScreen> {
                               : 'Ainda não tem conta? Criar conta',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Seus dados ficam salvos com segurança na sua conta.\n'
-                        'O login sincroniza seus dados e valida sua assinatura.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white54,
-                          fontSize: 11,
-                        ),
-                      ),
+
                     ],
                   ),
                 ),

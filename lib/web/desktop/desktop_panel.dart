@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/formatters.dart';
-import '../../data/models/app_settings.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../screens/transactions/transactions_screen.dart';
@@ -12,8 +11,8 @@ import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../state/settings_controller.dart';
 import 'desktop_theme.dart';
 
-/// Conteúdo do Painel Central no layout desktop/web.
-/// Usa os dados reais do FinanceController; quando não há lançamentos,
+/// ConteÃºdo do Painel Central no layout desktop/web.
+/// Usa os dados reais do FinanceController; quando nÃ£o hÃ¡ lanÃ§amentos,
 /// exibe dados de exemplo em reais (sinalizados como exemplo).
 class DesktopPanel extends StatelessWidget {
   const DesktopPanel({
@@ -96,9 +95,9 @@ class DesktopPanel extends StatelessWidget {
                   Money.format(balance, '', symbol: sym),
                   Icons.account_balance_wallet_outlined,
                   DesktopPalette.purple,
-                  'Disponível em todas as contas',
+                  'DisponÃ­vel em todas as contas',
                   hidden: settings.settings.hideBalance,
-                  hiddenText: '$sym••••••',
+                  hiddenText: '$symâ€¢â€¢â€¢â€¢â€¢â€¢',
                 ),
                 _SummaryCardData(
                   'Receitas',
@@ -107,16 +106,16 @@ class DesktopPanel extends StatelessWidget {
                   DesktopPalette.green,
                   'Entradas de ${DateFormatMonth.label(month)}',
                   hidden: settings.settings.hideBalance,
-                  hiddenText: '$sym••••••',
+                  hiddenText: '$symâ€¢â€¢â€¢â€¢â€¢â€¢',
                 ),
                 _SummaryCardData(
                   'Despesas',
                   Money.format(expense, '', symbol: sym),
                   Icons.arrow_upward_rounded,
                   DesktopPalette.red,
-                  'Saídas de ${DateFormatMonth.label(month)}',
+                  'SaÃ­das de ${DateFormatMonth.label(month)}',
                   hidden: settings.settings.hideBalance,
-                  hiddenText: '$sym••••••',
+                  hiddenText: '$symâ€¢â€¢â€¢â€¢â€¢â€¢',
                 ),
               ],
             ),
@@ -130,7 +129,7 @@ class DesktopPanel extends StatelessWidget {
                           title: 'Receitas por categoria',
                           slices: incomeSlices,
                           emptyMessage: 'Nenhuma receita registrada neste mês',
-                          emptyHint: 'Adicione uma receita para ver a divisão',
+                          emptyHint: 'Adicione uma receita para ver a divisÃ£o',
                           linkLabel: 'Ver mais',
                           onLink: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -165,7 +164,7 @@ class DesktopPanel extends StatelessWidget {
                         title: 'Receitas por categoria',
                         slices: incomeSlices,
                         emptyMessage: 'Nenhuma receita registrada neste mês',
-                        emptyHint: 'Adicione uma receita para ver a divisão',
+                        emptyHint: 'Adicione uma receita para ver a divisÃ£o',
                         linkLabel: 'Ver mais',
                         onLink: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -237,7 +236,7 @@ class DateFormatMonth {
     const List<String> names = <String>[
       'janeiro',
       'fevereiro',
-      'março',
+      'marÃ§o',
       'abril',
       'maio',
       'junho',
@@ -267,7 +266,7 @@ class _SummaryCardData {
     this.color,
     this.caption, {
     this.hidden = false,
-    this.hiddenText = r'R$••••••',
+    this.hiddenText = r'R$â€¢â€¢â€¢â€¢â€¢â€¢',
   });
   final String label;
   final String value;
@@ -585,7 +584,7 @@ class _DonutContent extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       hidden
-                          ? '$symbol••••'
+                          ? '$symbolâ€¢â€¢â€¢â€¢'
                           : Money.format(total, '', symbol: symbol),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: p.text,
@@ -630,7 +629,7 @@ class _DonutContent extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       hidden
-                          ? '••••'
+                          ? 'â€¢â€¢â€¢â€¢'
                           : Money.format(slice.value, '', symbol: symbol),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: p.text,
@@ -677,7 +676,7 @@ class _MonthSelector extends StatelessWidget {
     const List<String> months = <String>[
       'janeiro',
       'fevereiro',
-      'março',
+      'marÃ§o',
       'abril',
       'maio',
       'junho',
@@ -709,7 +708,7 @@ class _MonthSelector extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           IconButton(
-            tooltip: 'Mês anterior',
+            tooltip: 'MÃªs anterior',
             onPressed: () => onChanged(DateTime(month.year, month.month - 1, 1)),
             icon: Icon(Icons.chevron_left, color: p.text),
             visualDensity: VisualDensity.compact,
@@ -721,7 +720,7 @@ class _MonthSelector extends StatelessWidget {
                 initialDate: DateTime(month.year, month.month, 1),
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
-                helpText: 'Selecionar mês',
+                helpText: 'Selecionar mÃªs',
                 initialDatePickerMode: DatePickerMode.year,
               );
               if (picked != null) {
@@ -747,7 +746,7 @@ class _MonthSelector extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Próximo mês',
+            tooltip: 'PrÃ³ximo mÃªs',
             onPressed: () => onChanged(DateTime(month.year, month.month + 1, 1)),
             icon: Icon(Icons.chevron_right, color: p.text),
             visualDensity: VisualDensity.compact,
@@ -758,7 +757,7 @@ class _MonthSelector extends StatelessWidget {
   }
 }
 
-/// Cabeçalho do Painel Central com controles de tema e privacidade de valores.
+/// CabeÃ§alho do Painel Central.
 class _PanelHeader extends StatelessWidget {
   const _PanelHeader({required this.sample});
 
@@ -768,9 +767,6 @@ class _PanelHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DesktopPaletteData p = DesktopPalette.of(context);
-    final SettingsController settings = context.watch<SettingsController>();
-    final bool dark = theme.brightness == Brightness.dark;
-    final bool hidden = settings.settings.hideBalance;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -790,7 +786,7 @@ class _PanelHeader extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Visão geral das suas finanças',
+                    'VisÃ£o geral das suas finanÃ§as',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: p.muted,
                     ),
@@ -822,90 +818,6 @@ class _PanelHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        Row(
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: p.sidebar,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  _ThemeChoice(
-                    label: 'Claro',
-                    icon: Icons.light_mode_rounded,
-                    selected: !dark,
-                    onTap: () => settings.setThemeMode(AppThemeMode.light),
-                  ),
-                  _ThemeChoice(
-                    label: 'Escuro',
-                    icon: Icons.dark_mode_rounded,
-                    selected: dark,
-                    onTap: () => settings.setThemeMode(AppThemeMode.dark),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  // Botão Ocultar/Mostrar valores
-                  InkWell(
-                    onTap: () => settings.setHideBalance(!hidden),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: hidden
-                            ? DesktopPalette.purple.withValues(alpha: 0.16)
-                            : p.sidebar,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: hidden
-                              ? DesktopPalette.purple.withValues(alpha: 0.45)
-                              : p.border,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            hidden
-                                ? Icons.visibility_off_rounded
-                                : Icons.visibility_rounded,
-                            size: 18,
-                            color: hidden ? DesktopPalette.purple : p.muted,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              hidden ? 'Mostrar valores' : 'Ocultar valores',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: hidden ? DesktopPalette.purple : p.text,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
         SizedBox(
           height: 44,
           child: FilledButton.icon(
@@ -917,7 +829,7 @@ class _PanelHeader extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.add_rounded, size: 20),
-            label: const Text('Novo Lançamento'),
+            label: const Text('Novo LanÃ§amento'),
             style: FilledButton.styleFrom(
               backgroundColor: DesktopPalette.purple,
               foregroundColor: Colors.white,
@@ -933,53 +845,4 @@ class _PanelHeader extends StatelessWidget {
   }
 }
 
-class _ThemeChoice extends StatelessWidget {
-  const _ThemeChoice({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
 
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DesktopPaletteData p = DesktopPalette.of(context);
-    return Material(
-      color: selected
-          ? DesktopPalette.purple.withValues(alpha: 0.18)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                icon,
-                size: 17,
-                color: selected ? DesktopPalette.purple : p.muted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: selected ? DesktopPalette.purple : p.muted,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
