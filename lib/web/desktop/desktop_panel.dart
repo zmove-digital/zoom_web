@@ -7,7 +7,6 @@ import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../screens/transactions/transactions_screen.dart';
 import '../../state/finance_controller.dart';
-import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../state/settings_controller.dart';
 import 'desktop_theme.dart';
 
@@ -823,32 +822,6 @@ class _PanelHeader extends StatelessWidget {
                 ),
               ),
           ],
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 44,
-          child: FilledButton.icon(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const TransactionEditorScreen(),
-                ),
-              );
-            },
-            icon: const Icon(Icons.add_rounded, size: 20),
-                        label: const FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text('Novo Lançamento', maxLines: 1),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: DesktopPalette.purple,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-            ),
-          ),
         ),
       ],
     );
