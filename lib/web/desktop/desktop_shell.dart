@@ -743,7 +743,7 @@ class _HelpScreen extends StatelessWidget {
       ('Onde meus dados ficam?',
           'Seus dados ficam salvos com segurança na nuvem (Supabase), vinculados à sua conta e protegidos por autenticação.'),
       ('Como faço backup?',
-          'Em Configurações > Backup dos dados > Executar backup agora. Guarde o arquivo JSON em local seguro.'),
+          'Em Configurações > Backup dos dados > Executar Backup. Guarde o arquivo JSON em local seguro.'),
       ('Posso usar o mesmo backup no celular?',
           'Sim. Baixe o backup neste navegador e restaure no app usando a mesma opção de restauração.'),
       ('O que acontece se eu limpar os dados do navegador?',

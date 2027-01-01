@@ -216,7 +216,6 @@ class _AppearanceSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final SettingsController settings = context.watch<SettingsController>();
     final MediaService media = context.read<MediaService>();
-    final String? bg = settings.settings.backgroundImagePath;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,34 +293,6 @@ class _AppearanceSection extends StatelessWidget {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(Icons.wallpaper_outlined),
-                title: const Text('Imagem de fundo'),
-                subtitle: Text(
-                  bg == null || bg.isEmpty
-                      ? 'Sem imagem'
-                      : bg.split(RegExp(r'[\\/]')).last,
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (bg != null && bg.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          await media.deleteFile(bg);
-                          await settings.setBackgroundImage(null);
-                        },
-                      ),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-                onTap: () async {
-                  final String? path = await media.pickImage();
-                  if (path != null) await settings.setBackgroundImage(path);
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
                 leading: const Icon(Icons.person_outlined),
                 title: const Text('Foto de perfil'),
                 subtitle: Text(
@@ -350,17 +321,6 @@ class _AppearanceSection extends StatelessWidget {
                   if (path != null) await settings.setProfileImage(path);
                 },
               ),
-              if (bg != null && bg.isNotEmpty) ...<Widget>[
-                const Divider(height: 1),
-                _sliderTile(
-                  context,
-                  'Intensidade do fundo',
-                  settings.settings.backgroundOpacity,
-                  0.05,
-                  0.6,
-                  (double v) => settings.setBackgroundOpacity(v),
-                ),
-              ],
               const Divider(height: 1),
               _sliderTile(
                 context,
@@ -698,9 +658,7 @@ class _BackupSection extends StatelessWidget {
               ],
               ListTile(
                 leading: const Icon(Icons.upload_file_outlined),
-                title: const Text(
-                  kIsWeb ? 'Executar backup agora' : 'Enviar backup agora',
-                ),
+                title: const Text('Executar Backup'),
                 isThreeLine: true,
                 subtitle: Text(
                   <String>[
@@ -733,7 +691,7 @@ class _BackupSection extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.restore_outlined),
-                title: const Text('Restaurar de um arquivo'),
+                title: const Text('Restaurar um Backup'),
                 subtitle: const Text('Substitui os dados atuais'),
                 onTap:
                     () => _restore(
@@ -920,9 +878,7 @@ class _AboutSection extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  kIsWeb
-                      ? 'Gestor financeiro pessoal, 100% local. Seus dados ficam apenas neste navegador, com backup criptografado em arquivo JSON.'
-                      : 'Gestor financeiro pessoal, 100% offline. Seus dados ficam apenas no seu aparelho, com backup opcional por e-mail, WhatsApp ou Google Drive.',
+                  'Gerenciador Financeiro',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
