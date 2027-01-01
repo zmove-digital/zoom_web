@@ -483,8 +483,6 @@ class PdfReportService {
       colors.add(colorByName[sorted[i].key] ?? palette[i % palette.length]);
     }
 
-    final List<MapEntry<String, double>> top3 = sorted.take(3).toList();
-
     return _pieSection(
       title: 'Origem das Despesas',
       emptyLabel: 'Não há despesas neste período.',
@@ -494,35 +492,6 @@ class PdfReportService {
       entries: sorted,
       colors: colors,
       totalColor: PdfColors.red700,
-      footer: top3.isEmpty
-          ? null
-          : pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: <pw.Widget>[
-                pw.SizedBox(height: 10),
-                pw.Text(
-                  'As três maiores despesas',
-                  style: const pw.TextStyle(
-                    fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.grey800,
-                  ),
-                ),
-                pw.SizedBox(height: 4),
-                ...top3.asMap().entries.map((MapEntry<int, MapEntry<String, double>> e) {
-                  final int idx = e.key + 1;
-                  final MapEntry<String, double> item = e.value;
-                  final double pct = totalDespesas == 0 ? 0 : (item.value / totalDespesas) * 100;
-                  return pw.Padding(
-                    padding: const pw.EdgeInsets.only(bottom: 2),
-                    child: pw.Text(
-                      '$idx. ${item.key}: ${Money.format(item.value, '', symbol: symbol)} (${pct.toStringAsFixed(1)}%)',
-                      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800),
-                    ),
-                  );
-                }),
-              ],
-            ),
     );
   }
 
@@ -597,7 +566,6 @@ class PdfReportService {
                       offset: 0,
                       color: colors[i % colors.length],
                       value: entries[i].value,
-                      legend: entries[i].key,
                     );
                   }),
                 ),
