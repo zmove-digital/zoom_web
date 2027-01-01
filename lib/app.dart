@@ -11,6 +11,9 @@ import 'core/theme/app_theme.dart';
 import 'data/sync/data_store_port.dart';
 import 'data/sync/user_data_store.dart';
 import 'services/entitlement_service.dart';
+import 'state/agenda_controller.dart';
+import 'state/finance_controller.dart';
+import 'state/reminder_controller.dart';
 import 'state/settings_controller.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/paywall/paywall_screen.dart';
@@ -106,6 +109,16 @@ class _InitialDataRestoreState extends State<_InitialDataRestore> {
       debugPrint('[SeedRestore] Calling restoreSnapshot...');
       await store.restoreSnapshot(data.cast<String, dynamic>());
       debugPrint('[SeedRestore] restoreSnapshot completed');
+
+      // Força reload dos controllers para pegar os dados restaurados
+      debugPrint('[SeedRestore] Reloading controllers...');
+      final FinanceController finance = context.read<FinanceController>();
+      final AgendaController agenda = context.read<AgendaController>();
+      final ReminderController reminders = context.read<ReminderController>();
+      finance.reloadFromStore();
+      agenda.reloadFromStore();
+      reminders.reloadFromStore();
+      debugPrint('[SeedRestore] Controllers reloaded');
 
       // Verifica se os dados foram restaurados
       final int accCount = store.listOf(DbKeys.accounts).length;
