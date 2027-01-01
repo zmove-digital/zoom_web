@@ -786,10 +786,12 @@ class _PanelHeader extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'VisÃ£o geral das suas finanÃ§as',
+                    'Visão geral das suas finanças',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: p.muted,
                     ),
+                    maxLines: 2,
+                    overflow: TextOverflow.visible,
                   ),
                 ],
               ),
