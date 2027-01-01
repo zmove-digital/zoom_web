@@ -272,25 +272,33 @@ class _Sidebar extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(compact ? 0 : 20, 22, compact ? 0 : 20, 16),
             child: compact
                 ? Center(
-                    child: ClipRRect(
+                    child: InkWell(
+                      onTap: onNew,
                       borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        'assets/branding/logo.png',
-                        width: 40,
-                        height: 40,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  )
-                : Row(
-                    children: <Widget>[
-                      ClipRRect(
+                      child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: Image.asset(
                           'assets/branding/logo.png',
                           width: 40,
                           height: 40,
                           fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  )
+                : Row(
+                    children: <Widget>[
+                      InkWell(
+                        onTap: onNew,
+                        borderRadius: BorderRadius.circular(10),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/branding/logo.png',
+                            width: 40,
+                            height: 40,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     ],
