@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:math' as math;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -180,13 +179,15 @@ class PdfReportService {
   ) {
     final List<_CategoryGroup> groups = <_CategoryGroup>[];
     for (final String id in categoryIds) {
+      if (id == accountTransferCategoryId) continue;
       final Category? c = finance.categoryById(id);
       if (c == null) continue;
       final List<Transaction> items = finance.filtered(
         categoryId: id,
         from: from,
         to: to,
-      )..sort((Transaction a, Transaction b) => a.date.compareTo(b.date));
+      ).where((Transaction t) => !t.isTransfer).toList()
+        ..sort((Transaction a, Transaction b) => a.date.compareTo(b.date));
       if (items.isEmpty) continue;
       double total = 0;
       for (final Transaction t in items) {
@@ -382,309 +383,299 @@ class PdfReportService {
     );
   }
 
-  /// Constrói um gráfico de pizza visual com todas as categorias de receita.
-  /// Exibe setores coloridos representando cada categoria e seus valores.
+  /// Gráfico em pizza das receitas do período (origem das receitas).
   pw.Widget _pieChartAll({
     required List<_CategoryGroup> groups,
     required String symbol,
   }) {
-    // Agrupa por categoria e soma totais absolutos (apenas receitas - totais positivos)
-    final List<_CategoryGroup> receitas = groups.where((g) => g.total > 0).toList();
-    final double totalGeral = receitas.fold(0, (sum, g) => sum + g.total);
+    final List<_CategoryGroup> receitas =
+        groups.where((_CategoryGroup g) => g.total > 0).toList();
+    final double totalGeral =
+        receitas.fold(0.0, (double sum, _CategoryGroup g) => sum + g.total);
 
-    if (totalGeral == 0) {
-      return pw.Center(
-        child: pw.Text(
-          'Não há receitas neste período',
-          style: const pw.TextStyle(fontSize: 10),
-          textAlign: pw.TextAlign.center,
-        ),
-      );
-    }
-
-    // Agrupa por categoria e soma totais absolutos
     final Map<String, double> categoryTotals = <String, double>{};
+    final Map<String, PdfColor> colorByName = <String, PdfColor>{};
     for (final _CategoryGroup g in receitas) {
-      categoryTotals.putIfAbsent(g.category.name, () => 0.0);
-      categoryTotals[g.category.name] = categoryTotals[g.category.name]! + g.total;
+      categoryTotals[g.category.name] =
+          (categoryTotals[g.category.name] ?? 0.0) + g.total;
+      colorByName.putIfAbsent(g.category.name, () => _pdfColor(g.category.colorHex));
     }
 
-    // Ordena pelas maiores valores
     final List<MapEntry<String, double>> sorted = categoryTotals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+      ..sort((MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.compareTo(a.value));
 
-    // Define cores para as categorias (usando as cores das categorias ou cores padrão)
-    final List<PdfColor> categoryColors = [
+    final List<PdfColor> palette = <PdfColor>[
       PdfColors.green700,
       PdfColors.blue700,
+      PdfColors.teal700,
       PdfColors.purple700,
       PdfColors.orange700,
-      PdfColors.red700,
-      PdfColors.teal700,
-      PdfColors.amber700,
       PdfColors.cyan700,
+      PdfColors.amber700,
+      PdfColors.indigo700,
+      PdfColors.lime700,
+      PdfColors.pink700,
     ];
 
-    // Calcula o ângulo de cada setor (360 graus total)
-    // Cada setor ocupa proportionalmente o seu valor sobre o total
-
-    // Constrói os setores do gráfico
-    final List<pw.Widget> sectorWidgets = <pw.Widget>[];
-
+    final List<PdfColor> colors = <PdfColor>[];
     for (int i = 0; i < sorted.length; i++) {
-      final MapEntry<String, double> entry = sorted[i];
-      final double percentual = entry.value / totalGeral;
-      final PdfColor color = categoryColors[i % categoryColors.length];
-
-      // Cria um setor approximado usando um Container com transformation
-      // Para simplicidade, criamos um retângulo que representa o setor
-      sectorWidgets.add(pw.Row(
-        children: <pw.Widget>[
-          // Setor do gráfico (ângulo proporcional)
-          pw.Container(
-            width: 40,
-            height: 40,
-            decoration: pw.BoxDecoration(
-              color: color,
-              border: pw.Border.all(color: PdfColors.white, width: 1),
-            ),
-          ),
-          pw.SizedBox(width: 4),
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: <pw.Widget>[
-                pw.Text(
-                  entry.key,
-                  style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
-                ),
-                pw.Text(
-                  '${Money.format(entry.value, '', symbol: symbol)} (${(percentual * 100).toStringAsFixed(1)}%)',
-                  style: const pw.TextStyle(fontSize: 8),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ));
-
-      // Adiciona espaço entre setores
-      if (i < sorted.length - 1) {
-        sectorWidgets.add(pw.SizedBox(width: 8));
-      }
+      colors.add(colorByName[sorted[i].key] ?? palette[i % palette.length]);
     }
 
-    // Se houver categorias restantes, adiciona "Outros"
-    final double categoriasTotal = sorted.fold(0, (sum, e) => sum + e.value);
-    final double restantes = totalGeral - categoriasTotal;
-
-    if (restantes > 0 && sorted.length < categoryTotals.length) {
-      final String outrasLabel = '${sorted.length + 1} Outras categorias';
-      final double restantesPct = (restantes / totalGeral) * 100;
-      sectorWidgets.add(pw.Row(
-        children: <pw.Widget>[
-          pw.Container(
-            width: 40,
-            height: 40,
-            decoration: pw.BoxDecoration(
-              color: PdfColors.grey400,
-              border: pw.Border.all(color: PdfColors.white, width: 1),
-            ),
-          ),
-          pw.SizedBox(width: 4),
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: <pw.Widget>[
-                pw.Text(
-                  outrasLabel,
-                  style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
-                ),
-                pw.Text(
-                  '${Money.format(restantes, '', symbol: symbol)} (${restantesPct.toStringAsFixed(1)}%)',
-                  style: const pw.TextStyle(fontSize: 8),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ));
-    }
-
-    return pw.Center(
-      child: pw.Container(
-        width: math.max(180, 220),
-        height: math.max(160, 200),
-        child: pw.Column(
-          mainAxisAlignment: pw.MainAxisAlignment.center,
-          crossAxisAlignment: pw.CrossAxisAlignment.center,
-          children: <pw.Widget>[
-            pw.Text(
-              'Distribuição por Categoria',
-              style: const pw.TextStyle(
-                fontSize: 13,
-                fontWeight: pw.FontWeight.bold,
-              ),
-              textAlign: pw.TextAlign.center,
-            ),
-            pw.SizedBox(height: 12),
-            ...sectorWidgets,
-            pw.SizedBox(height: 8),
-            pw.Text(
-              'Total de Receitas: ${Money.format(totalGeral, '', symbol: symbol)}',
-              style: const pw.TextStyle(
-                fontSize: 11,
-                fontWeight: pw.FontWeight.bold,
-              ),
-              textAlign: pw.TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+    return _pieSection(
+      title: 'Origem das Receitas',
+      emptyLabel: 'Não há receitas neste período.',
+      totalLabel: 'Total de Receitas',
+      total: totalGeral,
+      symbol: symbol,
+      entries: sorted,
+      colors: colors,
+      totalColor: PdfColors.green700,
     );
   }
 
-  /// Constrói um gráfico de pizza estilizado apenas para despesas, com as 5 maiores categorias + "Outros".
+  /// Gráfico em pizza das despesas do período (origem das despesas).
   pw.Widget _pieChartDespesas({
     required List<_CategoryGroup> groups,
     required String symbol,
   }) {
-    // Filtra apenas despesas (total negativo)
-    final List<_CategoryGroup> despesas = groups.where((g) => g.total < 0).toList();
-    final double totalDespesas = despesas.fold(0, (sum, g) => sum + g.total.abs());
+    final List<_CategoryGroup> despesas =
+        groups.where((_CategoryGroup g) => g.total < 0).toList();
+    final double totalDespesas = despesas.fold(
+      0.0,
+      (double sum, _CategoryGroup g) => sum + g.total.abs(),
+    );
 
-    if (totalDespesas == 0) {
-      return pw.Center(
-        child: pw.Text(
-          'Não há despesas neste período',
-          style: const pw.TextStyle(fontSize: 10),
-          textAlign: pw.TextAlign.center,
+    final Map<String, double> categoryTotals = <String, double>{};
+    final Map<String, PdfColor> colorByName = <String, PdfColor>{};
+    for (final _CategoryGroup g in despesas) {
+      final double value = g.total.abs();
+      categoryTotals[g.category.name] =
+          (categoryTotals[g.category.name] ?? 0.0) + value;
+      colorByName.putIfAbsent(g.category.name, () => _pdfColor(g.category.colorHex));
+    }
+
+    final List<MapEntry<String, double>> sorted = categoryTotals.entries.toList()
+      ..sort((MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.compareTo(a.value));
+
+    final List<PdfColor> palette = <PdfColor>[
+      PdfColors.red700,
+      PdfColors.orange700,
+      PdfColors.amber700,
+      PdfColors.deepOrange700,
+      PdfColors.pink700,
+      PdfColors.purple700,
+      PdfColors.brown700,
+      PdfColors.blueGrey700,
+      PdfColors.indigo700,
+      PdfColors.grey700,
+    ];
+
+    final List<PdfColor> colors = <PdfColor>[];
+    for (int i = 0; i < sorted.length; i++) {
+      colors.add(colorByName[sorted[i].key] ?? palette[i % palette.length]);
+    }
+
+    final List<MapEntry<String, double>> top3 = sorted.take(3).toList();
+
+    return _pieSection(
+      title: 'Origem das Despesas',
+      emptyLabel: 'Não há despesas neste período.',
+      totalLabel: 'Total de Despesas',
+      total: totalDespesas,
+      symbol: symbol,
+      entries: sorted,
+      colors: colors,
+      totalColor: PdfColors.red700,
+      footer: top3.isEmpty
+          ? null
+          : pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: <pw.Widget>[
+                pw.SizedBox(height: 10),
+                pw.Text(
+                  'As 3 maiores despesas',
+                  style: const pw.TextStyle(
+                    fontSize: 10,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.grey800,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                ...top3.asMap().entries.map((MapEntry<int, MapEntry<String, double>> e) {
+                  final int idx = e.key + 1;
+                  final MapEntry<String, double> item = e.value;
+                  final double pct = totalDespesas == 0 ? 0 : (item.value / totalDespesas) * 100;
+                  return pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 2),
+                    child: pw.Text(
+                      '$idx. ${item.key}: ${Money.format(item.value, '', symbol: symbol)} (${pct.toStringAsFixed(1)}%)',
+                      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800),
+                    ),
+                  );
+                }),
+              ],
+            ),
+    );
+  }
+
+  pw.Widget _pieSection({
+    required String title,
+    required String emptyLabel,
+    required String totalLabel,
+    required double total,
+    required String symbol,
+    required List<MapEntry<String, double>> entries,
+    required List<PdfColor> colors,
+    required PdfColor totalColor,
+    pw.Widget? footer,
+  }) {
+    if (total <= 0 || entries.isEmpty) {
+      return pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.all(12),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: <pw.Widget>[
+            pw.Text(
+              title,
+              style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text(
+              emptyLabel,
+              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+            ),
+          ],
         ),
       );
     }
 
-    // Agrupa por categoria e soma totais absolutos
-    final Map<String, double> categoryTotals = <String, double>{};
-    for (final _CategoryGroup g in despesas) {
-      categoryTotals.putIfAbsent(g.category.name, () => 0.0);
-      categoryTotals[g.category.name] = categoryTotals[g.category.name]! + g.total.abs();
-    }
+    final List<MapEntry<String, double>> legendEntries = entries.take(6).toList();
+    final double legendTotal =
+        legendEntries.fold(0.0, (double s, MapEntry<String, double> e) => s + e.value);
+    final double others = total - legendTotal;
 
-    // Ordena pelas maiores valores e pega top 5 + Others
-    final List<MapEntry<String, double>> sorted = categoryTotals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    final List<MapEntry<String, double>> topFive = sorted.sublist(0, math.min(5, sorted.length));
-    final double topFiveTotal = topFive.fold(0, (sum, e) => sum + e.value);
-    final double remainingTotal = totalDespesas - topFiveTotal;
-
-    // Cores baseadas nas categorias
-    final Map<String, PdfColor> categoryColors = <String, PdfColor>{};
-    for (final String catName in categoryTotals.keys) {
-      categoryColors[catName] = _pdfColor(_getCategoryHexColor(catName));
-    }
-
-    final List<PdfColor> defaultColors = [
-      PdfColors.red700,
-      PdfColors.green700,
-      PdfColors.blue700,
-      PdfColors.orange700,
-      PdfColors.purple700,
-    ];
-
-    // Constrói as seções do gráfico como widgets em linha
-    final List<pw.Widget> sectionWidgets = <pw.Widget>[];
-
-    // Adiciona as 5 maiores categorias
-    for (int i = 0; i < topFive.length; i++) {
-      final MapEntry<String, double> entry = topFive[i];
-      final PdfColor color = categoryColors[entry.key] ?? defaultColors[i % defaultColors.length];
-      sectionWidgets.add(pw.Row(
+    return pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.all(12),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: <pw.Widget>[
-          pw.Container(
-            width: 16,
-            height: 16,
-            decoration: pw.BoxDecoration(
-              color: color,
-              border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
-            ),
+          pw.Text(
+            title,
+            style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
           ),
-          pw.SizedBox(width: 4),
-          pw.Expanded(
-            child: pw.Text(
-              '${entry.key}: ${Money.format(entry.value, '', symbol: symbol)}',
-              style: const pw.TextStyle(fontSize: 10),
-              softWrap: true,
-            ),
-          ),
-        ],
-      ));
-    }
-
-    // Adiciona "Outros" se houver valor restante
-    if (remainingTotal > 0) {
-      final PdfColor outrosColor = categoryColors['Outros'] ?? PdfColors.grey400;
-      sectionWidgets.add(pw.Row(
-        children: <pw.Widget>[
-          pw.Container(
-            width: 16,
-            height: 16,
-            decoration: pw.BoxDecoration(
-              color: outrosColor,
-              border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
-            ),
-          ),
-          pw.SizedBox(width: 4),
-          pw.Expanded(
-            child: pw.Text(
-              'Outros: ${Money.format(remainingTotal, '', symbol: symbol)}',
-              style: const pw.TextStyle(fontSize: 10),
-              softWrap: true,
-            ),
-          ),
-        ],
-      ));
-    }
-
-    return pw.Center(
-      child: pw.Container(
-        width: math.max(160, 200),
-        height: math.max(160, 200),
-        child: pw.Column(
-          mainAxisAlignment: pw.MainAxisAlignment.center,
-          crossAxisAlignment: pw.CrossAxisAlignment.center,
-          children: <pw.Widget>[
-            pw.Text(
-              'Maiores Despesas',
-              style: const pw.TextStyle(
-                fontSize: 12,
-                fontWeight: pw.FontWeight.bold,
+          pw.SizedBox(height: 10),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: <pw.Widget>[
+              pw.SizedBox(
+                width: 150,
+                height: 150,
+                child: pw.Chart(
+                  grid: pw.PieGrid(),
+                  datasets: List<pw.Dataset>.generate(entries.length, (int i) {
+                    return pw.PieDataSet(
+                      drawSurface: true,
+                      drawBorder: false,
+                      offset: 0,
+                      color: colors[i % colors.length],
+                      value: entries[i].value,
+                      legend: entries[i].key,
+                    );
+                  }),
+                ),
               ),
-              textAlign: pw.TextAlign.center,
-            ),
-            pw.SizedBox(height: 8),
-            ...sectionWidgets,
-            pw.SizedBox(height: 8),
-            pw.Text(
-              'Total: ${Money.format(totalDespesas, '', symbol: symbol)}',
-              style: const pw.TextStyle(
-                fontSize: 11,
-                fontWeight: pw.FontWeight.bold,
+              pw.SizedBox(width: 16),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: <pw.Widget>[
+                    ...legendEntries.asMap().entries.map(
+                      (MapEntry<int, MapEntry<String, double>> e) {
+                        final int i = e.key;
+                        final MapEntry<String, double> item = e.value;
+                        final double pct = (item.value / total) * 100;
+                        return pw.Padding(
+                          padding: const pw.EdgeInsets.only(bottom: 4),
+                          child: pw.Row(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: <pw.Widget>[
+                              pw.Container(
+                                width: 9,
+                                height: 9,
+                                margin: const pw.EdgeInsets.only(top: 2),
+                                decoration: pw.BoxDecoration(
+                                  color: colors[i % colors.length],
+                                  shape: pw.BoxShape.circle,
+                                ),
+                              ),
+                              pw.SizedBox(width: 6),
+                              pw.Expanded(
+                                child: pw.Text(
+                                  '${item.key}  ${Money.format(item.value, '', symbol: symbol)} (${pct.toStringAsFixed(1)}%)',
+                                  style: const pw.TextStyle(fontSize: 8.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    if (others > 0.01)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(bottom: 4),
+                        child: pw.Row(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: <pw.Widget>[
+                            pw.Container(
+                              width: 9,
+                              height: 9,
+                              margin: const pw.EdgeInsets.only(top: 2),
+                              decoration: const pw.BoxDecoration(
+                                color: PdfColors.grey400,
+                                shape: pw.BoxShape.circle,
+                              ),
+                            ),
+                            pw.SizedBox(width: 6),
+                            pw.Expanded(
+                              child: pw.Text(
+                                'Outros  ${Money.format(others, '', symbol: symbol)} (${((others / total) * 100).toStringAsFixed(1)}%)',
+                                style: const pw.TextStyle(fontSize: 8.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              textAlign: pw.TextAlign.center,
+            ],
+          ),
+          pw.SizedBox(height: 8),
+          pw.Text(
+            '$totalLabel: ${Money.format(total, '', symbol: symbol)}',
+            style: pw.TextStyle(
+              fontSize: 10,
+              fontWeight: pw.FontWeight.bold,
+              color: totalColor,
             ),
-          ],
-        ),
+          ),
+          if (footer != null) footer,
+        ],
       ),
     );
-  }
-
-  /// Obtém uma cor hex baseada no nome da categoria
-  String _getCategoryHexColor(String categoryName) {
-    // Gera uma cor hashbaseada no nome da categoria
-    final int hash = categoryName.codeUnits.reduce((a, b) => a + b);
-    final String hex = hash.toRadixString(16).padLeft(6, '0').substring(0, 6);
-    return '#$hex';
   }
 
   PdfColor _pdfColor(String hex) {

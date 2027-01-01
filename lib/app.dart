@@ -168,14 +168,11 @@ class _WebLoading extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Text(
-                'Z',
-                style: TextStyle(
-                  color: Color(0xFF8B5CF6),
-                  fontSize: 48,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
-                ),
+              Image.asset(
+                'assets/branding/logo.png',
+                width: 72,
+                height: 72,
+                fit: BoxFit.contain,
               ),
               const SizedBox(height: 20),
               const SizedBox(

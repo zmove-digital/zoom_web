@@ -44,27 +44,37 @@ class _ReportsScreenState extends State<ReportsScreen> {
   _BalanceMode _balanceMode = _BalanceMode.category;
   DateTime? _customFrom;
   DateTime? _customTo;
+  DateTime _selectedMonth = DateHelpers.startOfMonth(DateTime.now());
   _Period _catPeriod = _Period.month;
   DateTime? _catFrom;
   DateTime? _catTo;
+  DateTime _catSelectedMonth = DateHelpers.startOfMonth(DateTime.now());
   final ReportCategorySelection _categorySelection = ReportCategorySelection();
 
   _PieMode get _nextPieMode =>
       _PieMode.values[(_pieMode.index + 1) % _PieMode.values.length];
 
-  (DateTime, DateTime) _range() => _rangeFor(_period, _customFrom, _customTo);
+  (DateTime, DateTime) _range() =>
+      _rangeFor(_period, _customFrom, _customTo, selectedMonth: _selectedMonth);
 
-  (DateTime, DateTime) _catRange() => _rangeFor(_catPeriod, _catFrom, _catTo);
+  (DateTime, DateTime) _catRange() => _rangeFor(
+        _catPeriod,
+        _catFrom,
+        _catTo,
+        selectedMonth: _catSelectedMonth,
+      );
 
   (DateTime, DateTime) _rangeFor(
     _Period period,
     DateTime? customFrom,
-    DateTime? customTo,
-  ) {
+    DateTime? customTo, {
+    DateTime? selectedMonth,
+  }) {
     final DateTime now = DateTime.now();
     switch (period) {
       case _Period.month:
-        return (DateHelpers.startOfMonth(now), DateHelpers.endOfMonth(now));
+        final DateTime month = selectedMonth ?? DateHelpers.startOfMonth(now);
+        return (DateHelpers.startOfMonth(month), DateHelpers.endOfMonth(month));
       case _Period.last30:
         return (
           DateTime(
@@ -85,14 +95,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  String _periodLabel() => _labelFor(_period, _customFrom, _customTo);
+  String _periodLabel() =>
+      _labelFor(_period, _customFrom, _customTo, selectedMonth: _selectedMonth);
 
-  String _catPeriodLabel() => _labelFor(_catPeriod, _catFrom, _catTo);
+  String _catPeriodLabel() =>
+      _labelFor(_catPeriod, _catFrom, _catTo, selectedMonth: _catSelectedMonth);
 
-  String _labelFor(_Period period, DateTime? customFrom, DateTime? customTo) {
+  String _labelFor(
+    _Period period,
+    DateTime? customFrom,
+    DateTime? customTo, {
+    DateTime? selectedMonth,
+  }) {
     switch (period) {
       case _Period.month:
-        return 'Este mês';
+        final DateTime month = selectedMonth ?? DateHelpers.startOfMonth(DateTime.now());
+        final DateTime now = DateTime.now();
+        if (month.year == now.year && month.month == now.month) {
+          return 'Este mês';
+        }
+        return DateHelpers.monthYear.format(month);
       case _Period.last30:
         return 'Últimos 30 dias';
       case _Period.year:
@@ -143,6 +165,55 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 end: DateTime(now.year, now.month, now.day),
               ),
     );
+  }
+
+  void _shiftSelectedMonth(int delta) {
+    setState(() {
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta, 1);
+      _period = _Period.month;
+    });
+  }
+
+  Future<void> _pickSelectedMonth() async {
+    final DateTime initial = _selectedMonth;
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Selecionar mês',
+      initialDatePickerMode: DatePickerMode.year,
+    );
+    if (picked == null) return;
+    setState(() {
+      _selectedMonth = DateTime(picked.year, picked.month, 1);
+      _period = _Period.month;
+    });
+  }
+
+  void _shiftCatSelectedMonth(int delta) {
+    setState(() {
+      _catSelectedMonth =
+          DateTime(_catSelectedMonth.year, _catSelectedMonth.month + delta, 1);
+      _catPeriod = _Period.month;
+    });
+  }
+
+  Future<void> _pickCatSelectedMonth() async {
+    final DateTime initial = _catSelectedMonth;
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Selecionar mês',
+      initialDatePickerMode: DatePickerMode.year,
+    );
+    if (picked == null) return;
+    setState(() {
+      _catSelectedMonth = DateTime(picked.year, picked.month, 1);
+      _catPeriod = _Period.month;
+    });
   }
 
   @override
@@ -229,6 +300,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   }).toList(),
             ),
           ),
+          if (_period == _Period.month) ...<Widget>[
+            const SizedBox(height: 10),
+            _monthSelector(
+              theme,
+              label: DateHelpers.monthYear.format(_selectedMonth),
+              onPrev: () => _shiftSelectedMonth(-1),
+              onNext: () => _shiftSelectedMonth(1),
+              onPick: _pickSelectedMonth,
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             children: <Widget>[
@@ -669,6 +750,65 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
+  Widget _monthSelector(
+    ThemeData theme, {
+    required String label,
+    required VoidCallback onPrev,
+    required VoidCallback onNext,
+    required VoidCallback onPick,
+  }) {
+    final Color on = theme.colorScheme.onSurface;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          IconButton(
+            tooltip: 'Mês anterior',
+            onPressed: onPrev,
+            icon: const Icon(Icons.chevron_left),
+            visualDensity: VisualDensity.compact,
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: onPick,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(Icons.calendar_month_outlined, size: 18, color: on),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: on,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Próximo mês',
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_right),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _categoryReportSection(
     FinanceController finance,
     ThemeData theme,
@@ -720,6 +860,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       }).toList(),
                 ),
               ),
+              if (_catPeriod == _Period.month) ...<Widget>[
+                const SizedBox(height: 10),
+                _monthSelector(
+                  theme,
+                  label: DateHelpers.monthYear.format(_catSelectedMonth),
+                  onPrev: () => _shiftCatSelectedMonth(-1),
+                  onNext: () => _shiftCatSelectedMonth(1),
+                  onPick: _pickCatSelectedMonth,
+                ),
+              ],
               const SizedBox(height: 4),
               Text(
                 _catPeriodLabel(),
@@ -823,13 +973,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for (final String id in _categorySelection.categoryIds(
       finance.transactionCategories,
     )) {
+      if (id == accountTransferCategoryId) continue;
       final Category? c = finance.categoryById(id);
       if (c == null) continue;
       final List<Transaction> items = finance.filtered(
         categoryId: id,
         from: from,
         to: to,
-      );
+      ).where((Transaction t) => !t.isTransfer).toList()
+        ..sort((Transaction a, Transaction b) => a.date.compareTo(b.date));
       if (items.isEmpty) continue;
       double total = 0;
       for (final Transaction t in items) {
