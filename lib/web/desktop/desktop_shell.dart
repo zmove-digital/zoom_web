@@ -305,14 +305,17 @@ class _Sidebar extends StatelessWidget {
                 icon: const Icon(Icons.add_rounded, size: 20),
                 label: compact
                     ? const SizedBox.shrink()
-                    : const Text('Novo Lançamento'),
+                    : const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Novo Lançamento', maxLines: 1),
+                      ),
                 style: FilledButton.styleFrom(
                   backgroundColor: DesktopPalette.purple,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 16),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
                 ),
               ),
             ),

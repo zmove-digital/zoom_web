@@ -829,7 +829,10 @@ class _PanelHeader extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.add_rounded, size: 20),
-            label: const Text('Novo LanÃ§amento'),
+                        label: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Novo Lançamento', maxLines: 1),
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: DesktopPalette.purple,
               foregroundColor: Colors.white,
