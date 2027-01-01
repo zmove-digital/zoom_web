@@ -316,14 +316,14 @@ void main() {
     repo.seed('A', DbKeys.transactions, <Map<String, dynamic>>[tx('a-t1')]);
     final UserDataStore store = UserDataStore(remote: repo);
 
-    // Primeira falha: simula erro de rede/cole??o antes de concluir o snapshot.
+    // Primeira falha: simula erro de rede/coleção antes de concluir o snapshot.
     repo.failFetchFor = 'A';
     await store.bindUser('A');
     expect(store.items(DbKeys.transactions), isEmpty);
     expect(store.hasLoadedSnapshot, isFalse);
     expect(store.lastError, isNotNull);
 
-    // Recupera??o: snapshot completo ? aplicado de uma vez.
+    // Recuperação: snapshot completo é aplicado de uma vez.
     repo.failFetchFor = null;
     await store.bindUser('A');
     expect(store.hasLoadedSnapshot, isTrue);

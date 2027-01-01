@@ -117,7 +117,7 @@ class _WebAccountSection extends StatelessWidget {
                       ? 'Prévia do layout'
                       : switch (web.state) {
                           WebAccessState.trial =>
-                            'Teste grátis — ${web.entitlement?.daysRemaining ?? 7} dias restantes',
+                            'Teste grátis • ${web.entitlement?.daysRemaining ?? 7} dias restantes',
                           WebAccessState.active => 'Assinatura mensal ativa',
                           _ => 'Verificando...',
                         },

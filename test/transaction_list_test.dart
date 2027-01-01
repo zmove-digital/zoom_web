@@ -10,14 +10,14 @@ void main() {
       DbKeys.categories: const <Map<String, dynamic>>[
         <String, dynamic>{
           'id': 'cat-food',
-          'name': 'Alimenta??o',
+          'name': 'Alimentação',
           'kind': 'expense',
           'colorHex': 'FF7043',
           'iconCodePoint': 58261,
         },
         <String, dynamic>{
           'id': 'cat-salary',
-          'name': 'Sal?rio',
+          'name': 'Salário',
           'kind': 'income',
           'colorHex': '66BB6A',
           'iconCodePoint': 57410,
@@ -63,7 +63,7 @@ void main() {
         date: DateTime(2026, 1, 5),
         categoryId: 'cat-salary',
         accountId: 'acc-1',
-        description: 'Sal?rio',
+        description: 'Salário',
       ),
     );
     await finance.transferBetweenAccounts(
@@ -86,7 +86,7 @@ void main() {
       DbKeys.categories: const <Map<String, dynamic>>[
         <String, dynamic>{
           'id': 'cat-food',
-          'name': 'Alimenta??o',
+          'name': 'Alimentação',
           'kind': 'expense',
           'colorHex': 'FF7043',
           'iconCodePoint': 58261,

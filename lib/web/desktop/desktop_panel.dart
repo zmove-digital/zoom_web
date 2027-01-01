@@ -11,8 +11,8 @@ import '../../screens/transactions/transaction_editor_screen.dart';
 import '../../state/settings_controller.dart';
 import 'desktop_theme.dart';
 
-/// ConteÃºdo do Painel Central no layout desktop/web.
-/// Usa os dados reais do FinanceController; quando nÃ£o hÃ¡ lanÃ§amentos,
+/// Conteúdo do Painel Central no layout desktop/web.
+/// Usa os dados reais do FinanceController; quando não há lançamentos,
 /// exibe dados de exemplo em reais (sinalizados como exemplo).
 class DesktopPanel extends StatelessWidget {
   const DesktopPanel({
@@ -95,9 +95,9 @@ class DesktopPanel extends StatelessWidget {
                   Money.format(balance, '', symbol: sym),
                   Icons.account_balance_wallet_outlined,
                   DesktopPalette.purple,
-                  'DisponÃ­vel em todas as contas',
+                  'Disponível em todas as contas',
                   hidden: settings.settings.hideBalance,
-                  hiddenText: '$symâ€¢â€¢â€¢â€¢â€¢â€¢',
+                  hiddenText: '$sym••••••',
                 ),
                 _SummaryCardData(
                   'Receitas',
@@ -106,16 +106,16 @@ class DesktopPanel extends StatelessWidget {
                   DesktopPalette.green,
                   'Entradas de ${DateFormatMonth.label(month)}',
                   hidden: settings.settings.hideBalance,
-                  hiddenText: '$symâ€¢â€¢â€¢â€¢â€¢â€¢',
+                  hiddenText: '$sym••••••',
                 ),
                 _SummaryCardData(
                   'Despesas',
                   Money.format(expense, '', symbol: sym),
                   Icons.arrow_upward_rounded,
                   DesktopPalette.red,
-                  'SaÃ­das de ${DateFormatMonth.label(month)}',
+                  'Saídas de ${DateFormatMonth.label(month)}',
                   hidden: settings.settings.hideBalance,
-                  hiddenText: '$symâ€¢â€¢â€¢â€¢â€¢â€¢',
+                  hiddenText: '$sym••••••',
                 ),
               ],
             ),
@@ -129,7 +129,7 @@ class DesktopPanel extends StatelessWidget {
                           title: 'Receitas por categoria',
                           slices: incomeSlices,
                           emptyMessage: 'Nenhuma receita registrada neste mês',
-                          emptyHint: 'Adicione uma receita para ver a divisÃ£o',
+                          emptyHint: 'Adicione uma receita para ver a divisão',
                           linkLabel: 'Ver mais',
                           onLink: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -164,7 +164,7 @@ class DesktopPanel extends StatelessWidget {
                         title: 'Receitas por categoria',
                         slices: incomeSlices,
                         emptyMessage: 'Nenhuma receita registrada neste mês',
-                        emptyHint: 'Adicione uma receita para ver a divisÃ£o',
+                        emptyHint: 'Adicione uma receita para ver a divisão',
                         linkLabel: 'Ver mais',
                         onLink: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -236,7 +236,7 @@ class DateFormatMonth {
     const List<String> names = <String>[
       'janeiro',
       'fevereiro',
-      'marÃ§o',
+      'março',
       'abril',
       'maio',
       'junho',
@@ -266,7 +266,7 @@ class _SummaryCardData {
     this.color,
     this.caption, {
     this.hidden = false,
-    this.hiddenText = r'R$â€¢â€¢â€¢â€¢â€¢â€¢',
+    this.hiddenText = 'R\$••••••',
   });
   final String label;
   final String value;
@@ -584,7 +584,7 @@ class _DonutContent extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       hidden
-                          ? '$symbolâ€¢â€¢â€¢â€¢'
+                          ? '$symbol••••'
                           : Money.format(total, '', symbol: symbol),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: p.text,
@@ -629,7 +629,7 @@ class _DonutContent extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       hidden
-                          ? 'â€¢â€¢â€¢â€¢'
+                          ? '••••'
                           : Money.format(slice.value, '', symbol: symbol),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: p.text,
@@ -676,7 +676,7 @@ class _MonthSelector extends StatelessWidget {
     const List<String> months = <String>[
       'janeiro',
       'fevereiro',
-      'marÃ§o',
+      'março',
       'abril',
       'maio',
       'junho',
@@ -708,7 +708,7 @@ class _MonthSelector extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           IconButton(
-            tooltip: 'MÃªs anterior',
+            tooltip: 'Mês anterior',
             onPressed: () => onChanged(DateTime(month.year, month.month - 1, 1)),
             icon: Icon(Icons.chevron_left, color: p.text),
             visualDensity: VisualDensity.compact,
@@ -720,7 +720,7 @@ class _MonthSelector extends StatelessWidget {
                 initialDate: DateTime(month.year, month.month, 1),
                 firstDate: DateTime(2000),
                 lastDate: DateTime(2100),
-                helpText: 'Selecionar mÃªs',
+                helpText: 'Selecionar mês',
                 initialDatePickerMode: DatePickerMode.year,
               );
               if (picked != null) {
@@ -734,11 +734,16 @@ class _MonthSelector extends StatelessWidget {
                 children: <Widget>[
                   Icon(Icons.calendar_month_outlined, size: 18, color: p.muted),
                   const SizedBox(width: 8),
-                  Text(
-                    label,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: p.text,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -746,7 +751,7 @@ class _MonthSelector extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'PrÃ³ximo mÃªs',
+            tooltip: 'Próximo mês',
             onPressed: () => onChanged(DateTime(month.year, month.month + 1, 1)),
             icon: Icon(Icons.chevron_right, color: p.text),
             visualDensity: VisualDensity.compact,
@@ -757,7 +762,7 @@ class _MonthSelector extends StatelessWidget {
   }
 }
 
-/// CabeÃ§alho do Painel Central.
+/// Cabeçalho do Painel Central.
 class _PanelHeader extends StatelessWidget {
   const _PanelHeader({required this.sample});
 

@@ -525,7 +525,7 @@ class _TopBar extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: settings.settings.profileImagePath != null &&
                     settings.settings.profileImagePath!.isNotEmpty
-                ? 'Foto de perfil enviada (PNG, JPG, WEBP) ? Clique para trocar'
+                ? 'Foto de perfil enviada (PNG, JPG, WEBP) • Clique para trocar'
                 : 'Clique para enviar uma foto de perfil (PNG, JPG, WEBP)',
             offset: const Offset(0, 48),
             color: p.card,
