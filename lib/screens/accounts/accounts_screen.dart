@@ -404,6 +404,7 @@ class _AccountEditor extends StatefulWidget {
 class _AccountEditorState extends State<_AccountEditor> {
   late TextEditingController _name;
   late TextEditingController _initial;
+  late TextEditingController _override;
   late AccountType _type;
   late String _colorHex;
 
@@ -420,6 +421,12 @@ class _AccountEditorState extends State<_AccountEditor> {
               ? ''
               : a.initialBalance.toStringAsFixed(2).replaceAll('.', ','),
     );
+    _override = TextEditingController(
+      text:
+          a == null || a.balanceOverride == null
+              ? ''
+              : a.balanceOverride!.toStringAsFixed(2).replaceAll('.', ','),
+    );
     _type = a?.type ?? AccountType.checking;
     _colorHex = a?.colorHex ?? _type.defaultColorHex;
   }
@@ -428,6 +435,7 @@ class _AccountEditorState extends State<_AccountEditor> {
   void dispose() {
     _name.dispose();
     _initial.dispose();
+    _override.dispose();
     super.dispose();
   }
 
@@ -435,6 +443,9 @@ class _AccountEditorState extends State<_AccountEditor> {
     final FinanceController finance = context.read<FinanceController>();
     final String name = _name.text.trim();
     final double initial = Money.round2(Money.parse(_initial.text));
+    final double? override = _override.text.trim().isEmpty
+        ? null
+        : Money.round2(Money.parse(_override.text));
     if (name.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -447,6 +458,7 @@ class _AccountEditorState extends State<_AccountEditor> {
           name: name,
           type: _type,
           initialBalance: initial,
+          balanceOverride: override,
           colorHex: _colorHex,
         ),
       );
@@ -457,6 +469,7 @@ class _AccountEditorState extends State<_AccountEditor> {
           name: name,
           type: _type,
           initialBalance: initial,
+          balanceOverride: override,
           colorHex: _colorHex,
         ),
       );
@@ -586,6 +599,21 @@ class _AccountEditorState extends State<_AccountEditor> {
                 labelText: 'Saldo inicial',
                 prefixIcon: Icon(Icons.attach_money),
                 helperText: 'Quanto já existe nesta conta hoje (opcional)',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _override,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,-]')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Saldo atual (sobrescreve cálculo)',
+                prefixIcon: Icon(Icons.edit_outlined),
+                helperText: 'Força este valor como saldo atual, ignorando lançamentos (opcional)',
               ),
             ),
             const SizedBox(height: 18),

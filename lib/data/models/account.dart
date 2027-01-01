@@ -79,6 +79,7 @@ class Account {
     required this.name,
     required this.type,
     this.initialBalance = 0,
+    this.balanceOverride,
     String? colorHex,
     DateTime? createdAt,
   })  : colorHex = colorHex ?? type.defaultColorHex,
@@ -88,6 +89,9 @@ class Account {
   String name;
   AccountType type;
   double initialBalance;
+  /// Se não nulo, este valor substitui o saldo calculado (initialBalance + lançamentos).
+  /// Útil para ajustes manuais ou conciliação.
+  double? balanceOverride;
   String colorHex;
   final DateTime createdAt;
 
@@ -99,6 +103,8 @@ class Account {
     String? name,
     AccountType? type,
     double? initialBalance,
+    double? balanceOverride,
+    bool clearBalanceOverride = false,
     String? colorHex,
   }) {
     return Account(
@@ -106,6 +112,7 @@ class Account {
       name: name ?? this.name,
       type: type ?? this.type,
       initialBalance: initialBalance ?? this.initialBalance,
+      balanceOverride: clearBalanceOverride ? null : (balanceOverride ?? this.balanceOverride),
       colorHex: colorHex ?? this.colorHex,
       createdAt: createdAt,
     );
@@ -116,6 +123,7 @@ class Account {
         'name': name,
         'type': type.name,
         'initialBalance': initialBalance,
+        'balanceOverride': balanceOverride,
         'colorHex': colorHex,
         'createdAt': createdAt.toIso8601String(),
       };
@@ -125,6 +133,7 @@ class Account {
         name: json['name'] as String? ?? '',
         type: accountTypeFromName(json['type'] as String? ?? 'other'),
         initialBalance: (json['initialBalance'] as num?)?.toDouble() ?? 0,
+        balanceOverride: (json['balanceOverride'] as num?)?.toDouble(),
         colorHex: json['colorHex'] as String?,
         createdAt: json['createdAt'] == null
             ? null

@@ -175,9 +175,11 @@ class FinanceController extends ChangeNotifier {
 
   /// Saldo de uma conta: saldo inicial + lançamentos efetivados não futuros
   /// - valores guardados nas metas com origem nesta conta.
+  /// Se [balanceOverride] estiver definido na conta, ele substitui o cálculo.
   double accountBalance(String id) {
     final Account? a = accountById(id);
     if (a == null) return 0;
+    if (a.balanceOverride != null) return a.balanceOverride!;
     double total = a.initialBalance;
     for (final Transaction t in transactions) {
       if (t.isGoalContribution) continue;
