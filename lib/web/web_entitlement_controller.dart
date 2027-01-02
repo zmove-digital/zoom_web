@@ -50,6 +50,12 @@ class WebEntitlement {
   final String? purchaseToken;
 }
 
+/// Indica se o pagamento foi realmente confirmado pelo servidor (assinatura
+/// paga ativa). Nunca usa [WebEntitlement.unlocked], que também é `true`
+/// enquanto o usuário está no período de teste gratuito (trial).
+bool isPaymentConfirmed(WebEntitlement? entitlement) =>
+    entitlement?.isPurchased == true;
+
 /// Dados do PIX gerado pela Edge Function `create-pix-payment`.
 class PixPayment {
   const PixPayment({
@@ -383,9 +389,12 @@ class WebEntitlementController extends ChangeNotifier {
   }
 
   /// Verifica se o pagamento PIX já foi confirmado pelo webhook.
+  /// Retorna `true` somente quando há assinatura paga ativa. Durante o trial
+  /// `entitlement.unlocked` também é `true` (acesso liberado pelo teste),
+  /// então não pode ser usado para confirmar pagamento.
   Future<bool> pollPayment() async {
     await refresh();
-    return unlocked;
+    return isPaymentConfirmed(entitlement);
   }
 
   Map<String, dynamic> _decode(List<int> bodyBytes) {

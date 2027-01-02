@@ -34,4 +34,33 @@ void main() {
       expect(pix.expiresAt, isNull);
     });
   });
+
+  group('isPaymentConfirmed (trial não é pagamento confirmado)', () {
+    test('trial com unlocked=true NÃO confirma pagamento', () {
+      final trial = WebEntitlement.fromJson(<String, dynamic>{
+        'unlocked': true,
+        'isPurchased': false,
+        'daysRemaining': 5,
+        'subscriptionStatus': 'trial',
+      });
+
+      expect(trial.unlocked, isTrue);
+      expect(isPaymentConfirmed(trial), isFalse);
+    });
+
+    test('assinatura ativa com isPurchased=true confirma pagamento', () {
+      final paid = WebEntitlement.fromJson(<String, dynamic>{
+        'unlocked': true,
+        'isPurchased': true,
+        'daysRemaining': 0,
+        'subscriptionStatus': 'active',
+      });
+
+      expect(isPaymentConfirmed(paid), isTrue);
+    });
+
+    test('entitlement nulo não confirma pagamento', () {
+      expect(isPaymentConfirmed(null), isFalse);
+    });
+  });
 }

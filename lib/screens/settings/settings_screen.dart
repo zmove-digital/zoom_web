@@ -94,57 +94,84 @@ class _WebAccountSection extends StatefulWidget {
 }
 
 class _WebAccountSectionState extends State<_WebAccountSection> {
-  Future<void> _showPixDialog(BuildContext context, WebEntitlementController web) async {
-    setState(() => web.busy = true);
-    try {
-      final PixPayment? pix = await web.generatePix();
-      if (!mounted) return;
-      if (pix == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(web.errorMessage ?? 'Não foi possível gerar o PIX')),
-        );
-        return;
-      }
-      _startPixPolling(context, web);
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        builder: (BuildContext dialogContext) => _PixPaymentDialog(
+  Timer? _pixPollTimer;
+  bool _pixDialogOpen = false;
+  BuildContext? _pixDialogContext;
+
+  @override
+  void dispose() {
+    _pixPollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _showPixDialog(
+    BuildContext context,
+    WebEntitlementController web,
+  ) async {
+    if (_pixDialogOpen || web.busy) return;
+    final PixPayment? pix = await web.generatePix();
+    if (!mounted) return;
+    if (pix == null) {
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(
+          content: Text(web.errorMessage ?? 'Não foi possível gerar o PIX'),
+        ),
+      );
+      return;
+    }
+    _pixDialogOpen = true;
+    _startPixPolling(web);
+    await showDialog<void>(
+      context: this.context,
+      barrierDismissible: true,
+      builder: (BuildContext dialogContext) {
+        _pixDialogContext = dialogContext;
+        return _PixPaymentDialog(
           pix: pix,
           onCopy: (String text) async {
             await Clipboard.setData(ClipboardData(text: text));
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
+            if (mounted && this.context.mounted) {
+              ScaffoldMessenger.of(this.context).showSnackBar(
                 const SnackBar(content: Text('Código PIX copiado!')),
               );
             }
           },
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => web.busy = false);
-    }
+        );
+      },
+    );
+    _pixDialogOpen = false;
+    _pixDialogContext = null;
+    _pixPollTimer?.cancel();
+    _pixPollTimer = null;
   }
 
-  void _startPixPolling(BuildContext context, WebEntitlementController web) {
-    Timer.periodic(const Duration(seconds: 10), (Timer timer) async {
-      if (!mounted) {
+  void _startPixPolling(WebEntitlementController web) {
+    _pixPollTimer?.cancel();
+    _pixPollTimer = Timer.periodic(const Duration(seconds: 10), (
+      Timer timer,
+    ) async {
+      if (!mounted || !_pixDialogOpen) {
         timer.cancel();
         return;
       }
-      if (web.entitlement?.unlocked == true) {
-        timer.cancel();
-        if (mounted) {
-          Navigator.of(context, rootNavigator: true).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Pagamento confirmado! Acesso liberado.')),
-          );
-        }
-        return;
+      final bool paid = await web.pollPayment();
+      if (!mounted || !_pixDialogOpen) return;
+      if (!paid) return;
+
+      timer.cancel();
+      _pixPollTimer = null;
+      final BuildContext? dialogContext = _pixDialogContext;
+      _pixDialogOpen = false;
+      _pixDialogContext = null;
+      if (dialogContext != null && dialogContext.mounted) {
+        Navigator.of(dialogContext).pop();
       }
-      if (web.state != WebAccessState.trial) {
-        timer.cancel();
-        return;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pagamento confirmado! Acesso liberado.'),
+          ),
+        );
       }
     });
   }
@@ -190,7 +217,7 @@ class _WebAccountSectionState extends State<_WebAccountSection> {
                     ? const Icon(Icons.pix_outlined, color: Colors.green)
                     : null,
                 onTap: web.state == WebAccessState.trial && !web.busy
-                    ? () => _showPixDialog(context, web)
+                    ? () => _showPixDialog(this.context, web)
                     : null,
               ),
               if (!web.inPreview) ...<Widget>[
