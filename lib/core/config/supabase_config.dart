@@ -20,6 +20,8 @@ class SupabaseConfig {
       '$url/functions/v1/check-entitlement';
   static const String createPixPaymentFn =
       '$url/functions/v1/create-pix-payment';
+  static const String createSubscriptionFn =
+      '$url/functions/v1/create-subscription';
 
   static const String productId = 'zoom_mensal';
   static const int monthlyPriceCents = 990; // R$ 9,90

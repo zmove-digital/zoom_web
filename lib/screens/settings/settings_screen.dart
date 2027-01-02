@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../core/constants.dart';
+import '../../core/utils/external_browser.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/category.dart';
@@ -24,6 +25,7 @@ import '../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
 import '../reminders/reminders_screen.dart';
 import '../../web/web_entitlement_controller.dart';
+import '../../web/web_subscription_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -176,6 +178,135 @@ class _WebAccountSectionState extends State<_WebAccountSection> {
     });
   }
 
+  Future<void> _showPaymentOptions(WebEntitlementController web) async {
+    if (_pixDialogOpen || web.busy) return;
+    final String? choice = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final ThemeData theme = Theme.of(dialogContext);
+        return AlertDialog(
+          title: const Text('Assinar o ZOOM'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Escolha como prefere pagar R\$ 9,90 por mês:',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _AccessOptionCard(
+                  icon: Icons.autorenew,
+                  title: 'Renovação automática mensal',
+                  badge: 'Recomendado',
+                  highlighted: true,
+                  description:
+                      'R\$ 9,90/mês descontado automaticamente no seu cartão '
+                      'de crédito ou saldo do Mercado Pago. Não precisa pagar '
+                      'código todo mês. Cancele quando quiser.',
+                  onTap: () => Navigator.of(dialogContext).pop('subscription'),
+                ),
+                const SizedBox(height: 12),
+                _AccessOptionCard(
+                  icon: Icons.pix_outlined,
+                  title: 'PIX manual (30 dias)',
+                  description:
+                      'Pague R\$ 9,90 uma vez via PIX e ganhe 30 dias de '
+                      'acesso. Sem cobrança automática: para o mês seguinte, '
+                      'basta gerar outro PIX.',
+                  onTap: () => Navigator.of(dialogContext).pop('pix'),
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        );
+      },
+    );
+    if (!mounted || choice == null) return;
+
+    if (choice == 'subscription') {
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: true,
+        builder: (_) => const AutomaticSubscriptionDialog(),
+      );
+      return;
+    }
+    if (choice == 'pix' && mounted) {
+      await _showPixDialog(context, web);
+    }
+  }
+
+  Future<void> _showActiveAccessDialog(WebEntitlementController web) async {
+    final WebEntitlement? ent = web.entitlement;
+    String? expiresLabel;
+    final String? iso = ent?.subscriptionExpiresAt;
+    if (iso != null) {
+      final DateTime? dt = DateTime.tryParse(iso)?.toLocal();
+      if (dt != null) {
+        final String d = dt.day.toString().padLeft(2, '0');
+        final String m = dt.month.toString().padLeft(2, '0');
+        expiresLabel = '$d/$m/${dt.year}';
+      }
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Seu acesso está ativo'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                ent?.hasMpSubscription == true
+                    ? 'Assinatura com renovação automática mensal no Mercado Pago (R\$ 9,90/mês).'
+                    : 'Acesso mensal liberado por pagamento (R\$ 9,90).',
+              ),
+              if (expiresLabel != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text('Válido até: $expiresLabel'),
+              ],
+              if (ent?.hasMpSubscription == true) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  'Para consultar ou cancelar a renovação automática, acesse '
+                  'suas assinaturas no Mercado Pago.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
+          actions: <Widget>[
+            if (ent?.hasMpSubscription == true)
+              TextButton.icon(
+                onPressed: () => openExternalUrl(
+                  'https://www.mercadopago.com.br/subscriptions',
+                ),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Mercado Pago'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Fechar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final WebEntitlementController web =
@@ -213,12 +344,21 @@ class _WebAccountSectionState extends State<_WebAccountSection> {
                           _ => 'Verificando...',
                         },
                 ),
-                trailing: web.state == WebAccessState.trial && !web.busy
-                    ? const Icon(Icons.pix_outlined, color: Colors.green)
-                    : null,
-                onTap: web.state == WebAccessState.trial && !web.busy
-                    ? () => _showPixDialog(this.context, web)
-                    : null,
+                trailing: switch (web.state) {
+                  WebAccessState.trial when !web.busy => const Icon(
+                    Icons.payments_outlined,
+                    color: Colors.green,
+                  ),
+                  WebAccessState.active => const Icon(Icons.chevron_right),
+                  _ => null,
+                },
+                onTap: switch (web.state) {
+                  WebAccessState.trial when !web.busy =>
+                    () => _showPaymentOptions(web),
+                  WebAccessState.active =>
+                    () => _showActiveAccessDialog(web),
+                  _ => null,
+                },
               ),
               if (!web.inPreview) ...<Widget>[
                 const Divider(height: 1),
@@ -988,6 +1128,102 @@ class _AboutSection extends StatelessWidget {
 }
 
 /// Dialog que mostra o PIX gerado (QR Code + copia e cola).
+class _AccessOptionCard extends StatelessWidget {
+  const _AccessOptionCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+    this.badge,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+  final String? badge;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Material(
+      color: highlighted
+          ? theme.colorScheme.primary.withValues(alpha: 0.08)
+          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: highlighted
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outlineVariant,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(icon, color: theme.colorScheme.primary, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (badge != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              badge!,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PixPaymentDialog extends StatelessWidget {
   const _PixPaymentDialog({
     required this.pix,
@@ -1001,14 +1237,14 @@ class _PixPaymentDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return AlertDialog(
-      title: const Text('Pagar com PIX'),
+      title: const Text('Pagar com PIX (30 dias)'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'R\$ 9,90 / mês',
+              'R\$ 9,90 por 30 dias',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: theme.colorScheme.primary,
@@ -1059,6 +1295,13 @@ class _PixPaymentDialog extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Abra o app do seu banco, escolha "Pagar com PIX" > "Copia e cola" e cole o código acima.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Válido por 30 dias após a confirmação, sem débito automático. Para o mês seguinte, basta gerar um novo PIX.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -66,7 +66,10 @@ personalizavel. Package Dart `zoom`, Android `applicationId`/namespace
 - Vale tambem para trabalho em background: tocar assim que a tarefa terminar.
 
 ## Regras
-- Nao fazer `git commit`/`push` sem confirmacao do usuario.
+- Sempre fazer `git commit` e `git push` ao concluir uma tarefa (autorizacao
+  permanente do usuario em 02/01/2027: manter o GitHub sempre atualizado sem
+  precisar perguntar). Manter fora de commits arquivos locais como
+  `wrangler.jsonc` e alteracoes locais pre-existentes de `.gitignore`.
 - Ao renomear/mexer em arquivos dentro do projeto, **nao misturar com outros
   projetos**; se a ordem nao disser qual projeto, perguntar.
 - Se um build travar na renomeacao/pastas, verificar daemons Java do Gradle.

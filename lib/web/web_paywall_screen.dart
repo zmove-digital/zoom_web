@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'web_entitlement_controller.dart';
+import 'web_subscription_dialog.dart';
 
-/// Paywall do ZOOM Web: assinatura mensal de R$ 9,90 paga apenas via PIX.
-/// O QR code e o "copia e cola" vêm da Edge Function `create-pix-payment`
-/// (Mercado Pago). Um polling verifica o webhook de confirmação.
+/// Paywall do ZOOM Web: assinatura mensal de R$ 9,90 com renovação automática
+/// (Mercado Pago) ou pagamento manual via PIX.
+/// O PIX usa a Edge Function `create-pix-payment` e a assinatura automática usa
+/// `create-subscription`. Um polling verifica a confirmação real do pagamento.
 class WebPaywallScreen extends StatefulWidget {
   const WebPaywallScreen({super.key});
 
@@ -20,6 +22,7 @@ class WebPaywallScreen extends StatefulWidget {
 class _WebPaywallScreenState extends State<WebPaywallScreen> {
   Timer? _pollTimer;
   bool _copied = false;
+  bool _pollInFlight = false;
   String? _localError;
 
   @override
@@ -39,12 +42,29 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
     _pollTimer = Timer.periodic(const Duration(seconds: 10), (
       Timer timer,
     ) async {
-      final WebEntitlementController controller =
-          context.read<WebEntitlementController>();
-      if (controller.currentPix == null) return;
-      final bool ok = await controller.pollPayment();
-      if (ok && mounted) timer.cancel();
+      if (!mounted || _pollInFlight) return;
+      _pollInFlight = true;
+      try {
+        final WebEntitlementController controller =
+            context.read<WebEntitlementController>();
+        final bool ok = await controller.pollPayment();
+        if (ok && mounted) timer.cancel();
+      } finally {
+        _pollInFlight = false;
+      }
     });
+  }
+
+  Future<void> _startAutomaticSubscription() async {
+    setState(() => _localError = null);
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => const AutomaticSubscriptionDialog(),
+    );
+    if (!mounted) return;
+    _startPolling();
+    await context.read<WebEntitlementController>().pollPayment();
   }
 
   Future<void> _generatePix() async {
@@ -135,8 +155,9 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Assine o ZOOM e continue no controle das suas finanças. '
-                      'Pagamento único por PIX, renovação mensal de R\$ 9,90.',
+                      'Assine o ZOOM por R\$ 9,90/mês e continue no controle '
+                      'das suas finanças. Escolha a renovação automática ou '
+                      'pague por PIX quando quiser.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.white70,
@@ -174,9 +195,48 @@ class _WebPaywallScreenState extends State<WebPaywallScreen> {
                     const SizedBox(height: 12),
                     ..._benefits(theme),
                     const SizedBox(height: 24),
+                    FilledButton.icon(
+                      onPressed: _startAutomaticSubscription,
+                      icon: const Icon(Icons.autorenew),
+                      label: const Text('Assinatura automática mensal'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Cobrança todo mês no cartão de crédito ou saldo do '
+                      'Mercado Pago. Cancele quando quiser.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white60,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Divider(color: Colors.white24),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'ou via PIX (30 dias)',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white60,
+                            ),
+                          ),
+                        ),
+                        const Expanded(
+                          child: Divider(color: Colors.white24),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     if (pix == null) ...<Widget>[
-                      FilledButton.icon(
+                      OutlinedButton.icon(
                         onPressed: controller.busy ? null : _generatePix,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white38),
+                        ),
                         icon:
                             controller.busy
                                 ? const SizedBox(

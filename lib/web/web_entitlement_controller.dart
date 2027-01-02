@@ -29,6 +29,7 @@ class WebEntitlement {
     this.trialEndsAt,
     this.subscriptionExpiresAt,
     this.purchaseToken,
+    this.hasMpSubscription = false,
   });
 
   factory WebEntitlement.fromJson(Map<String, dynamic> json) => WebEntitlement(
@@ -39,6 +40,7 @@ class WebEntitlement {
     trialEndsAt: json['trialEndsAt'] as String?,
     subscriptionExpiresAt: json['subscriptionExpiresAt'] as String?,
     purchaseToken: json['purchaseToken'] as String?,
+    hasMpSubscription: json['hasMpSubscription'] as bool? ?? false,
   );
 
   final bool unlocked;
@@ -48,6 +50,7 @@ class WebEntitlement {
   final String? trialEndsAt;
   final String? subscriptionExpiresAt;
   final String? purchaseToken;
+  final bool hasMpSubscription;
 }
 
 /// Indica se o pagamento foi realmente confirmado pelo servidor (assinatura
@@ -177,7 +180,7 @@ class WebEntitlementController extends ChangeNotifier {
     'Content-Type': 'application/json',
   };
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool preserveStateOnError = false}) async {
     final int seq = ++_refreshSeq;
     if (isPreview) {
       state = preview == 'paywall'
@@ -242,7 +245,9 @@ class WebEntitlementController extends ChangeNotifier {
         return;
       }
       errorMessage = error.toString();
-      state = WebAccessState.error;
+      if (!preserveStateOnError) {
+        state = WebAccessState.error;
+      }
     } finally {
       if (!_disposed && seq == _refreshSeq) {
         busy = false;
@@ -388,13 +393,68 @@ class WebEntitlementController extends ChangeNotifier {
     }
   }
 
-  /// Verifica se o pagamento PIX já foi confirmado pelo webhook.
-  /// Retorna `true` somente quando há assinatura paga ativa. Durante o trial
-  /// `entitlement.unlocked` também é `true` (acesso liberado pelo teste),
-  /// então não pode ser usado para confirmar pagamento.
+  /// Verifica se o pagamento já foi confirmado no servidor (PIX ou assinatura
+  /// recorrente). Retorna `true` somente quando há assinatura paga ativa.
+  /// Durante o trial `entitlement.unlocked` também é `true` (acesso liberado
+  /// pelo teste), então não pode ser usado para confirmar pagamento.
   Future<bool> pollPayment() async {
-    await refresh();
+    await refresh(preserveStateOnError: true);
     return isPaymentConfirmed(entitlement);
+  }
+
+  /// Cria (ou reutiliza) uma assinatura mensal recorrente pendente no Mercado
+  /// Pago via Edge Function `create-subscription` e retorna o `init_point`
+  /// para abrir o checkout do Mercado Pago no navegador.
+  Future<String?> createSubscriptionInitPoint({String? payerEmail}) async {
+    if (user == null) {
+      errorMessage = 'Entre na sua conta para iniciar a assinatura.';
+      return null;
+    }
+    busy = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final http.Response response = await _client.post(
+        Uri.parse(SupabaseConfig.createSubscriptionFn),
+        headers: _headers,
+        body: jsonEncode(<String, dynamic>{
+          if (payerEmail != null && payerEmail.trim().isNotEmpty)
+            'payer_email': payerEmail.trim(),
+        }),
+      );
+      if (response.statusCode != 200) {
+        String message =
+            'Não foi possível iniciar a assinatura (${response.statusCode})';
+        try {
+          final Map<String, dynamic> json = _decode(response.bodyBytes);
+          final Object? serverError = json['error'];
+          if (serverError is String && serverError.trim().isNotEmpty) {
+            message = serverError;
+          }
+        } catch (_) {
+          // Mantém a mensagem padrão caso o corpo não seja JSON.
+        }
+        throw StateError(message);
+      }
+      final Map<String, dynamic> json = _decode(response.bodyBytes);
+      final String? initPoint = json['init_point'] as String?;
+      if (initPoint == null || initPoint.trim().isEmpty) {
+        throw StateError('Mercado Pago não retornou o link de assinatura.');
+      }
+      return initPoint;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Bad state: ', '');
+      return null;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void clearCurrentPix() {
+    if (currentPix == null) return;
+    currentPix = null;
+    notifyListeners();
   }
 
   Map<String, dynamic> _decode(List<int> bodyBytes) {
