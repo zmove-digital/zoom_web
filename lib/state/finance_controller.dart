@@ -677,6 +677,7 @@ class FinanceController extends ChangeNotifier {
     required String fromAccountId,
     required String toAccountId,
     required double amount,
+    DateTime? date,
   }) async {
     final double roundedAmount = Money.round2(amount);
     final Account? from = accountById(fromAccountId);
@@ -693,12 +694,47 @@ class FinanceController extends ChangeNotifier {
         type: TransactionType.expense,
         amount: roundedAmount,
         categoryId: accountTransferCategoryId,
-        date: DateTime.now(),
+        date: date ?? DateTime.now(),
         accountId: fromAccountId,
         description: 'Transferência: ${from.name} → ${to.name}',
         isPaid: true,
         transferToAccountId: toAccountId,
       ),
+    );
+    await _persistTransactions();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> updateTransfer({
+    required String id,
+    required String fromAccountId,
+    required String toAccountId,
+    required double amount,
+    required DateTime date,
+  }) async {
+    final double roundedAmount = Money.round2(amount);
+    final Account? from = accountById(fromAccountId);
+    final Account? to = accountById(toAccountId);
+    final int index = transactions.indexWhere((Transaction t) => t.id == id);
+    if (index < 0 ||
+        from == null ||
+        to == null ||
+        fromAccountId == toAccountId ||
+        roundedAmount <= 0) {
+      return false;
+    }
+    final Transaction existing = transactions[index];
+    if (!existing.isTransfer) return false;
+    transactions[index] = existing.copyWith(
+      type: TransactionType.expense,
+      amount: roundedAmount,
+      categoryId: accountTransferCategoryId,
+      date: date,
+      accountId: fromAccountId,
+      description: 'Transferência: ${from.name} → ${to.name}',
+      isPaid: true,
+      transferToAccountId: toAccountId,
     );
     await _persistTransactions();
     notifyListeners();

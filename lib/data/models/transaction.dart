@@ -156,6 +156,7 @@ class Transaction {
     String? description,
     String? notes,
     bool? isPaid,
+    String? transferToAccountId,
   }) {
     return Transaction(
       id: id,
@@ -172,7 +173,7 @@ class Transaction {
       recurrenceCount: recurrenceCount,
       goalId: goalId,
       goalContributionId: goalContributionId,
-      transferToAccountId: transferToAccountId,
+      transferToAccountId: transferToAccountId ?? this.transferToAccountId,
       createdAt: createdAt,
     );
   }

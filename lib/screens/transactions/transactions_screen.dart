@@ -12,6 +12,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/recurrence_scope_dialog.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/transaction_tile.dart';
+import '../accounts/account_transfer_screen.dart';
 import 'transaction_editor_screen.dart';
 
 class TransactionsScreen extends StatefulWidget {
@@ -209,18 +210,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     category: finance.categoryById(t.categoryId),
                     currencySymbol: sym,
                     accountName: finance.accountById(t.accountId)?.name,
-                    onTap:
-                        t.isTransfer
-                            ? null
-                            : () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder:
-                                      (_) =>
-                                          TransactionEditorScreen(existing: t),
-                                ),
-                              );
-                            },
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => t.isTransfer
+                              ? AccountTransferScreen(existing: t)
+                              : TransactionEditorScreen(existing: t),
+                        ),
+                      );
+                    },
                     onLongPress: () => _confirmDelete(t),
                     onSettle: () => finance.settleTransaction(t.id),
                   );
