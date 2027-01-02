@@ -19,11 +19,12 @@ class _AccountSpec {
   final String color;
 }
 
-/// Categorias e contas que vêm com o app.
+/// Categorias e contas oferecidas na primeira utilização (fim do onboarding).
 ///
-/// As mesmas listas são usadas para instalações novas e para atualizar os
-/// padrões de quem já usa o app: os ids são preservados nas renomeações, então
-/// nenhuma transação perde a categoria.
+/// Depois da criação inicial, a lista pertence 100% ao usuário: o app nunca
+/// recria itens apagados nem renomeia/altera itens editados automaticamente.
+/// A reposição só acontece por ação explícita do usuário, adicionando apenas
+/// o que falta (sem duplicar nem tocar nos itens existentes).
 class SeedData {
   static const List<_CategorySpec> _categorySeeds = <_CategorySpec>[
     _CategorySpec('Salário', CategoryKind.income, '06D6A0', 0xe263),
@@ -56,126 +57,54 @@ class SeedData {
     _AccountSpec('Mercado Pago', AccountType.checking, '118AB2'),
   ];
 
-  /// Nomes antigos que devem ser renomeados em vez de duplicados.
-  static const Map<String, _CategorySpec> _categoryRenames =
-      <String, _CategorySpec>{
-    'salario': _CategorySpec('Salário', CategoryKind.income, '06D6A0', 0xe263),
-    'freela': _CategorySpec(
-      'Empréstimos',
-      CategoryKind.income,
-      '4ECDC4',
-      0xe0b2,
-    ),
-    'mesalanches': _CategorySpec(
-      'Supermercado',
-      CategoryKind.expense,
-      'FF6B6B',
-      0xe59c,
-    ),
-    'rolelazer': _CategorySpec(
-      'Lazer',
-      CategoryKind.expense,
-      'A06CD5',
-      0xe7f4,
-    ),
-    'contas': _CategorySpec('Luz', CategoryKind.expense, 'FFD166', 0xe37c),
-    'outros': _CategorySpec(
-      'Comissões',
-      CategoryKind.income,
-      '43AA8B',
-      0xe553,
-    ),
-  };
+  static List<Account> defaultAccounts() =>
+      _accountSeeds.map(_accountFromSpec).toList();
 
-  static List<Account> defaultAccounts() {
-    return _accountSeeds
-        .map(
-          (spec) => Account(
-            id: newId(),
-            name: spec.name,
-            type: spec.type,
-            colorHex: spec.color,
-          ),
-        )
-        .toList();
-  }
+  static List<Category> defaultCategories() =>
+      _categorySeeds.map(_categoryFromSpec).toList();
 
-  static List<Category> defaultCategories() {
-    return _categorySeeds
-        .map(
-          (spec) => Category(
-            id: newId(),
-            name: spec.name,
-            kind: spec.kind,
-            colorHex: spec.color,
-            iconCodePoint: spec.icon,
-            isDefault: true,
-          ),
-        )
-        .toList();
-  }
-
-  /// Aplica o padrão atual sobre listas já carregadas do disco.
-  /// Retorna `true` quando algo foi alterado.
-  static bool standardizeDefaults({
-    required List<Category> categories,
-    required List<Account> accounts,
-  }) {
-    bool changed = false;
-
-    for (final Category category in categories) {
-      if (!category.isDefault) continue;
-      final _CategorySpec? spec = _categoryRenames[_normalize(category.name)];
-      if (spec == null) continue;
-      if (category.name == spec.name &&
-          category.kind == spec.kind &&
-          category.colorHex == spec.color &&
-          category.iconCodePoint == spec.icon) {
-        continue;
-      }
-      category
-        ..name = spec.name
-        ..kind = spec.kind
-        ..colorHex = spec.color
-        ..iconCodePoint = spec.icon;
-      changed = true;
-    }
-
+  /// Categorias de fábrica ausentes em [existing] (mesmo nome normalizado e
+  /// tipo). Usado somente na reposição explícita pedida pelo usuário.
+  static List<Category> missingDefaultCategories(List<Category> existing) {
+    final List<Category> missing = <Category>[];
     for (final _CategorySpec spec in _categorySeeds) {
       final String name = _normalize(spec.name);
-      final bool exists = categories.any(
+      final bool exists = existing.any(
         (Category c) => _normalize(c.name) == name && c.kind == spec.kind,
       );
-      if (exists) continue;
-      categories.add(
-        Category(
-          id: newId(),
-          name: spec.name,
-          kind: spec.kind,
-          colorHex: spec.color,
-          iconCodePoint: spec.icon,
-          isDefault: true,
-        ),
-      );
-      changed = true;
+      if (!exists) missing.add(_categoryFromSpec(spec));
     }
+    return missing;
+  }
 
+  /// Contas de fábrica ausentes em [existing] (mesmo nome normalizado).
+  static List<Account> missingDefaultAccounts(List<Account> existing) {
+    final List<Account> missing = <Account>[];
     for (final _AccountSpec spec in _accountSeeds) {
       final String name = _normalize(spec.name);
-      if (accounts.any((Account a) => _normalize(a.name) == name)) continue;
-      accounts.add(
-        Account(
-          id: newId(),
-          name: spec.name,
-          type: spec.type,
-          colorHex: spec.color,
-        ),
+      final bool exists = existing.any(
+        (Account a) => _normalize(a.name) == name,
       );
-      changed = true;
+      if (!exists) missing.add(_accountFromSpec(spec));
     }
-
-    return changed;
+    return missing;
   }
+
+  static Category _categoryFromSpec(_CategorySpec spec) => Category(
+        id: newId(),
+        name: spec.name,
+        kind: spec.kind,
+        colorHex: spec.color,
+        iconCodePoint: spec.icon,
+        isDefault: true,
+      );
+
+  static Account _accountFromSpec(_AccountSpec spec) => Account(
+        id: newId(),
+        name: spec.name,
+        type: spec.type,
+        colorHex: spec.color,
+      );
 
   /// Remove acentos, espaços e pontuação para comparar nomes de forma estável.
   static String _normalize(String value) {

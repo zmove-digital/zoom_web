@@ -11,8 +11,8 @@ import '../../state/settings_controller.dart';
 import 'desktop_theme.dart';
 
 /// Conteúdo do Painel Central no layout desktop/web.
-/// Usa os dados reais do FinanceController; quando não há lançamentos,
-/// exibe dados de exemplo em reais (sinalizados como exemplo).
+/// Usa exclusivamente os dados reais do FinanceController (nunca valores ou
+/// categorias de exemplo).
 class DesktopPanel extends StatelessWidget {
   const DesktopPanel({
     required this.month,
@@ -28,7 +28,6 @@ class DesktopPanel extends StatelessWidget {
     final FinanceController finance = context.watch<FinanceController>();
     final SettingsController settings = context.watch<SettingsController>();
     final String sym = settings.currencySymbol;
-    final bool sample = finance.transactions.isEmpty;
 
     final DateTime from = DateHelpers.startOfMonth(month);
     final DateTime to = DateHelpers.endOfMonth(month);
@@ -38,36 +37,22 @@ class DesktopPanel extends StatelessWidget {
       excludeTransfers: true,
     );
 
-    final double income = sample
-        ? 5200
-        : finance.sumFor(monthTx, TransactionType.income);
-    final double expense = sample
-        ? 3180.40
-        : finance.sumFor(monthTx, TransactionType.expense);
-    final double balance = sample ? 8450 : finance.totalBalance;
+    final double income = finance.sumFor(monthTx, TransactionType.income);
+    final double expense = finance.sumFor(monthTx, TransactionType.expense);
+    final double balance = finance.totalBalance;
 
-    final List<_Slice> expenseSlices = sample
-        ? const <_Slice>[
-            _Slice('Moradia', 1350, DesktopPalette.purple),
-            _Slice('Supermercado', 780.40, DesktopPalette.blue),
-            _Slice('Transporte', 420, DesktopPalette.turquoise),
-            _Slice('Lazer', 310, DesktopPalette.red),
-            _Slice('Assinaturas', 320, DesktopPalette.green),
-          ]
-        : _group(
-            monthTx
-                .where((Transaction t) => t.type == TransactionType.expense)
-                .toList(),
-            finance,
-          );
-    final List<_Slice> incomeSlices = sample
-        ? const <_Slice>[]
-        : _group(
-            monthTx
-                .where((Transaction t) => t.type == TransactionType.income)
-                .toList(),
-            finance,
-          );
+    final List<_Slice> expenseSlices = _group(
+      monthTx
+          .where((Transaction t) => t.type == TransactionType.expense)
+          .toList(),
+      finance,
+    );
+    final List<_Slice> incomeSlices = _group(
+      monthTx
+          .where((Transaction t) => t.type == TransactionType.income)
+          .toList(),
+      finance,
+    );
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -79,7 +64,7 @@ class DesktopPanel extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
           children: <Widget>[
-            _PanelHeader(sample: sample),
+            const _PanelHeader(),
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerLeft,
@@ -764,9 +749,7 @@ class _MonthSelector extends StatelessWidget {
 
 /// Cabeçalho do Painel Central.
 class _PanelHeader extends StatelessWidget {
-  const _PanelHeader({required this.sample});
-
-  final bool sample;
+  const _PanelHeader();
 
   @override
   Widget build(BuildContext context) {
@@ -801,27 +784,6 @@ class _PanelHeader extends StatelessWidget {
                 ],
               ),
             ),
-            if (sample)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: DesktopPalette.purple.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: DesktopPalette.purple.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Text(
-                  'Dados de exemplo',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: DesktopPalette.purple,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
           ],
         ),
       ],

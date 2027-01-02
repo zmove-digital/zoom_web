@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../services/entitlement_service.dart';
 import '../../services/notification_service.dart';
+import '../../state/finance_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../web/desktop/desktop_theme.dart';
 
@@ -43,11 +44,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish() async {
     final SettingsController settings = context.read<SettingsController>();
+    final FinanceController finance = context.read<FinanceController>();
     final NotificationService notifications =
         context.read<NotificationService>();
     final EntitlementService entitlement = context.read<EntitlementService>();
     await notifications.requestPermissions();
     if (!mounted) return;
+    // Primeira utilização: cria apenas categorias e contas iniciais, nenhum
+    // lançamento ou dado de exemplo. Depois disso a lista é 100% do usuário.
+    await finance.seedInitialDefaults();
     await settings.completeOnboarding(
       name: _name.text,
       currencyCode: _currency,

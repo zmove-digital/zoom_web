@@ -33,18 +33,11 @@ class FinanceController extends ChangeNotifier {
     goals = _store.listOf(DbKeys.goals).map(Goal.fromJson).toList();
     accounts = _store.listOf(DbKeys.accounts).map(Account.fromJson).toList();
 
-    final bool canWrite = _store.canWrite;
-    if (categories.isEmpty) {
-      categories = SeedData.defaultCategories();
-      if (canWrite) unawaited(_persistCategories());
-    }
-    if (accounts.isEmpty) {
-      accounts = SeedData.defaultAccounts();
-      if (canWrite) unawaited(_persistAccounts());
-    }
-
-    if (canWrite) {
-      _standardizeDefaults();
+    // Nunca semeia nem "padroniza" categorias/contas ao carregar ou recarregar:
+    // depois da primeira utilização (onboarding) ou da restauração de um backup,
+    // a lista salva pelo usuário é a única fonte de verdade — mesmo que fique
+    // vazia ou contenha itens renomeados.
+    if (_store.canWrite) {
       _migrateLegacySettlement();
       _migrateGoalContributions();
     }
@@ -329,19 +322,6 @@ class FinanceController extends ChangeNotifier {
   /// antes) permanecem efetivados — não viram "vencidos" por causa da mudança
   /// para efetivação manual. É idempotente: lançamentos novos sempre têm
   /// `isPaid` definido (true/false), então nunca são tocados.
-  /// Mantém as categorias/contas padrão alinhadas com o SeedData atual sem
-  /// apagar dados do usuário nem quebrar transações já salvas.
-  void _standardizeDefaults() {
-    if (!SeedData.standardizeDefaults(
-      categories: categories,
-      accounts: accounts,
-    )) {
-      return;
-    }
-    unawaited(_persistCategories());
-    unawaited(_persistAccounts());
-  }
-
   void _migrateLegacySettlement() {
     bool changed = false;
     for (final Transaction t in transactions) {
@@ -520,6 +500,51 @@ class FinanceController extends ChangeNotifier {
     categories.add(c);
     await _persistCategories();
     notifyListeners();
+  }
+
+  /// Cria categorias e contas de fábrica somente na primeira utilização
+  /// (conclusão do onboarding) e apenas se ainda não houver nenhuma.
+  /// Nunca cria lançamentos, metas, orçamentos ou dados de exemplo.
+  Future<void> seedInitialDefaults() async {
+    if (!_store.canWrite) return;
+    bool changed = false;
+    if (categories.isEmpty) {
+      categories = SeedData.defaultCategories();
+      await _persistCategories();
+      changed = true;
+    }
+    if (accounts.isEmpty) {
+      accounts = SeedData.defaultAccounts();
+      await _persistAccounts();
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// Reposição explícita ("Restaurar categorias padrão"): adiciona apenas as
+  /// categorias de fábrica ausentes (mesmo nome e tipo), sem renomear, alterar
+  /// ou remover nenhuma categoria existente. Retorna quantas foram adicionadas.
+  Future<int> restoreDefaultCategories() async {
+    final Set<String> beforeIds = _ids(categories.map((Category c) => c.id));
+    final List<Category> missing =
+        SeedData.missingDefaultCategories(categories);
+    if (missing.isEmpty) return 0;
+    categories.addAll(missing);
+    await _persistCategories(previousIds: beforeIds);
+    notifyListeners();
+    return missing.length;
+  }
+
+  /// Reposição explícita ("Restaurar contas padrão"): adiciona apenas as
+  /// contas de fábrica ausentes, sem alterar ou remover contas do usuário.
+  Future<int> restoreDefaultAccounts() async {
+    final Set<String> beforeIds = _ids(accounts.map((Account a) => a.id));
+    final List<Account> missing = SeedData.missingDefaultAccounts(accounts);
+    if (missing.isEmpty) return 0;
+    accounts.addAll(missing);
+    await _persistAccounts(previousIds: beforeIds);
+    notifyListeners();
+    return missing.length;
   }
 
   Future<void> updateCategory(Category c) async {

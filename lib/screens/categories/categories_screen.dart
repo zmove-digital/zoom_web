@@ -30,9 +30,15 @@ class CategoriesScreen extends StatelessWidget {
       label: const Text('Nova categoria'),
     );
 
+    final Widget restoreButton = OutlinedButton.icon(
+      onPressed: () => _restoreDefaults(context),
+      icon: const Icon(Icons.restore_rounded),
+      label: const Text('Restaurar categorias padrão'),
+    );
+
     return AppScaffold(
       title: 'Categorias',
-      actions: wide
+      actions: wide && finance.categories.isNotEmpty
           ? <Widget>[
               Padding(
                 padding: const EdgeInsets.only(right: 16),
@@ -40,7 +46,7 @@ class CategoriesScreen extends StatelessWidget {
               ),
             ]
           : null,
-      floatingActionButton: wide
+      floatingActionButton: wide || finance.categories.isEmpty
           ? null
           : FloatingActionButton.extended(
               onPressed: () => _openEditor(context, null),
@@ -52,7 +58,12 @@ class CategoriesScreen extends StatelessWidget {
               icon: Icons.category_outlined,
               title: 'Sem categorias',
               message: 'Crie categorias de despesa, receita ou ambas para organizar seus lançamentos.',
-              action: newButton,
+              action: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: <Widget>[newButton, restoreButton],
+              ),
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
@@ -61,8 +72,26 @@ class CategoriesScreen extends StatelessWidget {
                   _group(context, theme, 'Receitas', income),
                 if (expense.isNotEmpty)
                   _group(context, theme, 'Despesas', expense),
+                Center(child: restoreButton),
               ],
             ),
+    );
+  }
+
+  Future<void> _restoreDefaults(BuildContext context) async {
+    final FinanceController finance = context.read<FinanceController>();
+    final int added = await finance.restoreDefaultCategories();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added == 0
+              ? 'As categorias padrão já estão na sua lista.'
+              : added == 1
+                  ? '1 categoria padrão adicionada.'
+                  : '$added categorias padrão adicionadas.',
+        ),
+      ),
     );
   }
 

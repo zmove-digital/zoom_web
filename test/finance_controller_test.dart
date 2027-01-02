@@ -20,6 +20,17 @@ void main() {
       DbKeys.goals: (goals ?? <Goal>[])
           .map((Goal goal) => goal.toJson())
           .toList(),
+      DbKeys.categories: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'category-1',
+          'name': 'Categoria de teste',
+          'kind': 'expense',
+          'colorHex': '7B61FF',
+          'iconCodePoint': 0,
+          'sticker': '',
+          'isDefault': false,
+        },
+      ],
     });
     return FinanceController(store);
   }

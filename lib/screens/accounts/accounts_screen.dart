@@ -33,10 +33,22 @@ class AccountsScreen extends StatelessWidget {
         title: 'Nenhuma conta ainda',
         message:
             'Crie contas como Carteira, Banco ou Poupança e acompanhe o saldo de cada uma.',
-        action: FilledButton.icon(
-          onPressed: () => _openEditor(context, null),
-          icon: const Icon(Icons.add),
-          label: const Text('Criar conta'),
+        action: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.center,
+          children: <Widget>[
+            FilledButton.icon(
+              onPressed: () => _openEditor(context, null),
+              icon: const Icon(Icons.add),
+              label: const Text('Criar conta'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _restoreDefaults(context),
+              icon: const Icon(Icons.restore_rounded),
+              label: const Text('Restaurar contas padrão'),
+            ),
+          ],
         ),
       );
     } else if (isDesktop) {
@@ -54,20 +66,39 @@ class AccountsScreen extends StatelessWidget {
                     children: <Widget>[
                       _totalCard(context, finance, sym, theme, true),
                       const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        onPressed: finance.accounts.length < 2
-                            ? null
-                            : () => _openTransfer(context),
-                        icon: const Icon(Icons.swap_horiz_rounded),
-                        label: const Text('Transferir entre contas'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: p.text,
-                          side: BorderSide(color: p.border),
-                          backgroundColor: p.card,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: <Widget>[
+                          OutlinedButton.icon(
+                            onPressed: finance.accounts.length < 2
+                                ? null
+                                : () => _openTransfer(context),
+                            icon: const Icon(Icons.swap_horiz_rounded),
+                            label: const Text('Transferir entre contas'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: p.text,
+                              side: BorderSide(color: p.border),
+                              backgroundColor: p.card,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                           ),
-                        ),
+                          OutlinedButton.icon(
+                            onPressed: () => _restoreDefaults(context),
+                            icon: const Icon(Icons.restore_rounded),
+                            label: const Text('Restaurar contas padrão'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: p.text,
+                              side: BorderSide(color: p.border),
+                              backgroundColor: p.card,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -109,12 +140,23 @@ class AccountsScreen extends StatelessWidget {
         children: <Widget>[
           _totalCard(context, finance, sym, theme, false),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: finance.accounts.length < 2
-                ? null
-                : () => _openTransfer(context),
-            icon: const Icon(Icons.swap_horiz_rounded),
-            label: const Text('Transferir entre contas'),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: <Widget>[
+              OutlinedButton.icon(
+                onPressed: finance.accounts.length < 2
+                    ? null
+                    : () => _openTransfer(context),
+                icon: const Icon(Icons.swap_horiz_rounded),
+                label: const Text('Transferir entre contas'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _restoreDefaults(context),
+                icon: const Icon(Icons.restore_rounded),
+                label: const Text('Restaurar contas padrão'),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           ...finance.accounts.map(
@@ -145,6 +187,23 @@ class AccountsScreen extends StatelessWidget {
         foregroundColor: isDesktop ? Colors.white : null,
       ),
       body: body,
+    );
+  }
+
+  Future<void> _restoreDefaults(BuildContext context) async {
+    final FinanceController finance = context.read<FinanceController>();
+    final int added = await finance.restoreDefaultAccounts();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added == 0
+              ? 'As contas padrão já estão na sua lista.'
+              : added == 1
+                  ? '1 conta padrão adicionada.'
+                  : '$added contas padrão adicionadas.',
+        ),
+      ),
     );
   }
 
